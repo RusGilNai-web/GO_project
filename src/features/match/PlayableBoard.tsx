@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import type { GameState, Point } from '../../api/types'
+import type { Color, GameState, Point } from '../../api/types'
 import { Board, nearestPoint, toView, VIEW } from './Board'
 import { formatPoint } from './coordinates'
 
@@ -9,7 +9,9 @@ const DRAG_THRESHOLD = 6
 interface Props {
   game: GameState
   selected: Point | null
-  zoomed: boolean
+  /** Цвет полупрозрачного камня на выбранной точке, null — не показывать. */
+  previewColor: Color | null
+  zoomed?: boolean
   disabled: boolean
   /** Касание точки: первое выбирает, повторное подтверждает. */
   onPoint: (point: Point) => void
@@ -25,8 +27,8 @@ const arrows: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 }
 
-export function PlayableBoard({ game, selected, zoomed, disabled, onPoint, onSelect }: Props) {
-  const { size, stones, lastMove, myColor } = game
+export function PlayableBoard({ game, selected, previewColor, zoomed = false, disabled, onPoint, onSelect }: Props) {
+  const { size, stones, lastMove, scoring } = game
   const frame = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; from: Point; moved: boolean } | null>(null)
   // Сдвиг увеличенной доски в координатах макета.
@@ -95,7 +97,7 @@ export function PlayableBoard({ game, selected, zoomed, disabled, onPoint, onSel
       ref={frame}
       role="application"
       tabIndex={0}
-      aria-label={`Доска ${size}×${size}. ${selected ? `Выбрано ${formatPoint(selected, size)}` : 'Стрелки выбирают точку, Enter ставит камень'}`}
+      aria-label={`Доска ${size}×${size}. ${selected ? `Выбрано ${formatPoint(selected, size)}` : 'Стрелки выбирают точку, Enter подтверждает'}`}
       onPointerDown={handleDown}
       onPointerMove={handleMove}
       onPointerUp={handleUp}
@@ -115,7 +117,9 @@ export function PlayableBoard({ game, selected, zoomed, disabled, onPoint, onSel
           size={size}
           stones={stones}
           lastMove={lastMove}
-          preview={selected && { point: selected, color: myColor }}
+          preview={selected && previewColor && { point: selected, color: previewColor }}
+          dead={scoring?.dead}
+          territory={scoring?.territory}
           className="w-full"
         />
       </div>

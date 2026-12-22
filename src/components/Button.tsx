@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, type LinkProps } from 'react-router'
+import { Spinner } from './Spinner'
 
 type Variant = 'primary' | 'secondary'
 
@@ -12,17 +13,44 @@ const styles = (variant: Variant) =>
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
+  icon?: ReactNode
+  /** Подпись на время отправки. Кнопка при этом не нажимается. */
+  loading?: string | false
 }
 
-export function Button({ variant = 'primary', className = '', ...props }: ButtonProps) {
-  return <button type="button" className={`${styles(variant)} ${className}`} {...props} />
-}
-
-export function ButtonLink({ to, icon, children }: { to: string; icon?: ReactNode; children: ReactNode }) {
+export function Button({ variant = 'primary', icon, loading, disabled, className = '', children, ...props }: ButtonProps) {
   return (
-    <Link to={to} className={styles('primary')}>
-      {icon && <span className="flex size-8 items-center justify-center text-ink">{icon}</span>}
+    <button
+      type="button"
+      disabled={disabled || Boolean(loading)}
+      aria-busy={Boolean(loading)}
+      className={`${styles(variant)} disabled:cursor-default ${
+        disabled && !loading ? 'border-transparent! bg-card! text-ink-disabled!' : ''
+      } ${className}`}
+      {...props}
+    >
+      {loading ? <Spinner /> : icon}
+      {loading || children}
+    </button>
+  )
+}
+
+export function ButtonLink({ variant = 'primary', icon, children, ...props }: LinkProps & { variant?: Variant; icon?: ReactNode }) {
+  return (
+    <Link className={styles(variant)} {...props}>
+      {icon}
       {children}
     </Link>
   )
+}
+
+const textStyles = 'type-small-strong flex h-11 cursor-pointer items-center justify-center self-center px-4 text-action-subtle'
+
+/** Второстепенное действие под основной кнопкой. */
+export function TextButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" className={`${textStyles} ${className}`} {...props} />
+}
+
+export function TextLink({ className = '', ...props }: LinkProps & { className?: string }) {
+  return <Link className={`${textStyles} ${className}`} {...props} />
 }

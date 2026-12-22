@@ -1,10 +1,8 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="15.5" height="15.5" viewBox="0 0 15.5 15.5" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Glyph / grid">
-<path id="Vector" d="M0.75 3.08105H14.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-<path id="Vector_2" d="M0.75 7.75H14.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-<path id="Vector_3" d="M0.75 12.4189H14.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-<path id="Vector_4" d="M3.08362 0.75V14.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-<path id="Vector_5" d="M7.75 0.75V14.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-<path id="Vector_6" d="M12.4164 0.75V14.75" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-</g>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M7 9.99707H25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
+<path d="M7 16H25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
+<path d="M7 22.0029H25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
+<path d="M10.0004 7V25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
+<path d="M16 7V25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
+<path d="M21.9996 7V25" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
 </svg>

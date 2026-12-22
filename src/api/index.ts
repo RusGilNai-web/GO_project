@@ -1,4 +1,4 @@
-import { mockApi } from './mock/mockApi'
-import type { GameApi } from './types'
+import { mockApi } from './mock'
+import type { Api } from './types'
 
-export const api: GameApi = mockApi
+export const api: Api = mockApi

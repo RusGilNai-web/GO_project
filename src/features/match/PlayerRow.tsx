@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Color, GameState } from '../../api/types'
 import { Avatar } from '../../components/Avatar'
+import { formatNumber } from '../../format'
 import { StoneMark } from '../../components/StoneMark'
 
 function Clock({ game, color, active }: { game: GameState; color: Color; active: boolean }) {
@@ -25,18 +26,26 @@ function Clock({ game, color, active }: { game: GameState; color: Color; active:
   )
 }
 
-export function PlayerRow({ game, color }: { game: GameState; color: Color }) {
+interface Props {
+  game: GameState
+  color: Color
+  /** Захваты из просматриваемой позиции: в записи партии часы и статус скрыты. */
+  recordCaptures?: number
+}
+
+export function PlayerRow({ game, color, recordCaptures }: Props) {
   const player = game.players[color]
-  const active = game.phase === 'active' && game.toMove === color
+  const active = recordCaptures === undefined && game.phase === 'active' && game.toMove === color
   const myTurn = active && color === game.myColor
   const status = myTurn ? 'Ваш ход' : player.kind === 'bot' ? 'Думает…' : 'Ходит'
 
   return (
     <section aria-label={player.name} className="flex h-[46px] items-center gap-2">
       <Avatar
+        size={44}
         kind={player.kind}
-        iconScale={1.12}
-        className={`size-11 ${myTurn ? 'bg-action text-accent' : 'bg-avatar text-ink-muted'}`}
+        avatar={player.avatar}
+        className={myTurn ? 'bg-action text-accent' : 'bg-avatar text-ink-muted'}
       />
       <div className="flex h-full min-w-0 flex-col justify-between">
         <div className="flex items-center gap-2">
@@ -53,10 +62,11 @@ export function PlayerRow({ game, color }: { game: GameState; color: Color }) {
         </div>
         <p className="type-caption flex items-center gap-1.5 text-ink-secondary">
           <StoneMark color={color} />
-          Захвачено: {game.captures[color]}
+          Захвачено: {recordCaptures ?? game.captures[color]}
+          {recordCaptures !== undefined && color === 'white' && <span>Коми {formatNumber(game.komi)}</span>}
         </p>
       </div>
-      {game.clock && <Clock game={game} color={color} active={active} />}
+      {game.clock && recordCaptures === undefined && <Clock game={game} color={color} active={active} />}
     </section>
   )
 }
