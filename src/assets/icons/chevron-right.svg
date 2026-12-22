@@ -1,5 +1,3 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="chevron-right 1">
-<path id="Vector" d="M6.5 4L11.5 9L6.5 14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#74716D"/>
-</g>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 8L20 16L12 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
 </svg>

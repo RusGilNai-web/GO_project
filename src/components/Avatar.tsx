@@ -1,16 +1,42 @@
-import type { Player } from '../api/types'
+import type { AvatarId, Player } from '../api/types'
 import { Icon } from './Icon'
 
+const files = import.meta.glob<string>('../assets/avatars/*.webp', { eager: true, import: 'default' })
+
+export const avatars: { id: AvatarId; label: string }[] = [
+  { id: 'default', label: 'Без картинки' },
+  { id: 'koi', label: 'Карп' },
+  { id: 'crane', label: 'Журавль' },
+  { id: 'bamboo', label: 'Бамбук' },
+  { id: 'fuji', label: 'Фудзи' },
+  { id: 'teapot', label: 'Чайник' },
+  { id: 'fan', label: 'Веер' },
+  { id: 'stones', label: 'Камни' },
+  { id: 'persimmon', label: 'Хурма' },
+  { id: 'pine', label: 'Сосна' },
+]
+
 interface Props {
-  kind: Player['kind']
+  size: number
+  avatar?: AvatarId
+  kind?: Player['kind']
   className?: string
-  iconScale?: number
 }
 
-export function Avatar({ kind, className = 'size-10 bg-avatar text-ink-muted', iconScale = 1 }: Props) {
+export function Avatar({ size, avatar = 'default', kind = 'human', className = 'bg-avatar text-ink-muted' }: Props) {
+  const image = files[`../assets/avatars/${avatar}.webp`]
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full ${className}`}>
-      {kind === 'bot' ? <Icon name="bot" scale={0.86 * iconScale} /> : <Icon name="user" scale={iconScale} />}
+    <span
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full ${className}`}
+      style={{ width: size, height: size }}
+    >
+      {image ? (
+        <img src={image} alt="" className="size-full object-cover" />
+      ) : kind === 'bot' ? (
+        <Icon name="bot" size={size * 0.8} stroke={2} />
+      ) : (
+        <Icon name="user" size={size * 0.533} stroke={size > 100 ? undefined : 2} />
+      )}
     </span>
   )
 }

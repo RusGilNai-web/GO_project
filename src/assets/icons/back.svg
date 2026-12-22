@@ -1,7 +1,5 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="9" height="7.85882" viewBox="0 0 9 7.85882" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Glyph / back">
-<path id="Vector" d="M0.5 3.92969H8.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-<path id="Vector_2" d="M0.5 3.92969L3.92857 7.35882" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-<path id="Vector_3" d="M0.5 3.92913L3.92857 0.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
-</g>
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M4 16.0007H28" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
+<path d="M4 16.0007L14.2857 26.2881" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
+<path d="M4 15.9991L14.2857 5.71167" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke="#1B1812"/>
 </svg>

@@ -20,15 +20,24 @@ export function nearestPoint(viewX: number, viewY: number, size: BoardSize): Poi
   return { x: snap(viewX), y: snap(viewY) }
 }
 
+export interface BoardMark {
+  point: Point
+  kind: 'liberty' | 'ko'
+}
+
 interface Props {
   size: BoardSize
   stones: (Color | null)[]
   lastMove?: Point | null
   preview?: { point: Point; color: Color } | null
+  /** Индексы мёртвых камней: полупрозрачные с крестом. */
+  dead?: readonly number[]
+  territory?: readonly (Color | null)[]
+  marks?: BoardMark[]
   className?: string
 }
 
-export function Board({ size, stones, lastMove, preview, className }: Props) {
+export function Board({ size, stones, lastMove, preview, dead = [], territory, marks = [], className }: Props) {
   const { margin, stone, stars } = geometry[size]
   const at = (index: number) => toView(index, size)
   const lines = Array.from({ length: size }, (_, i) => at(i))
@@ -56,11 +65,48 @@ export function Board({ size, stones, lastMove, preview, className }: Props) {
             cy={at(Math.floor(i / size))}
             r={stone / 2 - 0.25}
             strokeWidth={0.5}
+            opacity={dead.includes(i) ? 0.6 : undefined}
             vectorEffect="non-scaling-stroke"
             className={color === 'black' ? 'fill-stone-black' : 'fill-stone-white stroke-board-grid'}
           />
         ) : null,
       )}
+      {dead.map((i) => {
+        const [x, y, half] = [at(i % size), at(Math.floor(i / size)), stone * 0.24]
+        return (
+          <path
+            key={i}
+            d={`M${x - half} ${y - half}l${half * 2} ${half * 2}m0 ${-half * 2}l${-half * 2} ${half * 2}`}
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            className={stones[i] === 'black' ? 'stroke-stone-white' : 'stroke-stone-black'}
+          />
+        )
+      })}
+      {territory?.map((owner, i) => {
+        if (!owner || dead.includes(i)) return null
+        const side = stone * 0.27
+        return (
+          <rect
+            key={i}
+            x={at(i % size) - side / 2}
+            y={at(Math.floor(i / size)) - side / 2}
+            width={side}
+            height={side}
+            rx={1}
+            className={owner === 'black' ? 'fill-stone-black' : 'fill-stone-white'}
+          />
+        )
+      })}
+      {marks.map(({ point, kind }) => {
+        const [x, y, r] = [at(point.x), at(point.y), 8.5]
+        return (
+          <g key={`${x}-${y}`} fill="none" strokeWidth={2.2} className={kind === 'ko' ? 'stroke-negative' : 'stroke-accent'}>
+            <circle cx={x} cy={y} r={r} />
+            {kind === 'ko' && <path d={`M${x - r * 0.7} ${y + r * 0.7}l${r * 1.4} ${-r * 1.4}`} />}
+          </g>
+        )
+      })}
       {lastMove && lastColor && (
         <circle
           cx={at(lastMove.x)}

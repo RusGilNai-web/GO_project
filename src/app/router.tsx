@@ -1,17 +1,64 @@
-import type { ReactNode } from 'react'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Outlet, ScrollRestoration } from 'react-router'
+import { AuthLayout } from '../features/auth/AuthLayout'
+import { ConfirmEmailPage, LoginPage, NicknamePage, RegisterPage } from '../pages/AuthPages'
+import { BotSetupPage } from '../pages/BotSetupPage'
+import { FriendSetupPage } from '../pages/FriendSetupPage'
+import { FriendsPage } from '../pages/FriendsPage'
+import { GamesPage } from '../pages/GamesPage'
 import { HomePage } from '../pages/HomePage'
+import { InvitePage } from '../pages/InvitePage'
+import { InviteWaitingPage } from '../pages/InviteWaitingPage'
 import { MatchPage } from '../pages/MatchPage'
-import { ScreenStub } from '../pages/ScreenStub'
-import { screens } from './screens'
-
-/** Свёрстанные экраны. Остальные пути из `screens` показывают заглушку. */
-const ready: Record<string, ReactNode> = {
-  '/': <HomePage />,
-  '/games/:gameId': <MatchPage />,
-}
+import { NotificationsPage } from '../pages/NotificationsPage'
+import { PickFriendPage, PlayFriendPage } from '../pages/PlayFriendPage'
+import { ProfileEditPage } from '../pages/ProfileEditPage'
+import { PlayerPage, ProfilePage } from '../pages/ProfilePages'
+import { RecordPage } from '../pages/RecordPage'
+import { ResultPage } from '../pages/ResultPage'
+import { RulesPage } from '../pages/RulesPage'
+import { ScoringPage } from '../pages/ScoringPage'
+import { SettingsPage } from '../pages/SettingsPage'
+import { SystemState } from '../pages/SystemState'
 
 export const router = createBrowserRouter([
-  ...screens.map(({ path, title }) => ({ path, element: ready[path] ?? <ScreenStub title={title} /> })),
-  { path: '*', element: <ScreenStub title="Страница не найдена" /> },
+  {
+    element: (
+      <>
+        <Outlet />
+        <ScrollRestoration />
+      </>
+    ),
+    errorElement: <SystemState kind="error" onRetry={() => location.reload()} />,
+    children: [
+      { path: '/', element: <HomePage /> },
+      { path: '/rules', element: <RulesPage /> },
+      { path: '/play/bot', element: <BotSetupPage /> },
+      { path: '/play/friend', element: <PlayFriendPage /> },
+      { path: '/play/friend/all', element: <PickFriendPage /> },
+      { path: '/play/friend/setup', element: <FriendSetupPage /> },
+      { path: '/invites/:inviteId', element: <InvitePage /> },
+      { path: '/invites/:inviteId/waiting', element: <InviteWaitingPage /> },
+      { path: '/games/:gameId', element: <MatchPage /> },
+      { path: '/games/:gameId/scoring', element: <ScoringPage /> },
+      { path: '/games/:gameId/result', element: <ResultPage /> },
+      { path: '/history', element: <GamesPage /> },
+      { path: '/history/:gameId', element: <RecordPage /> },
+      { path: '/friends', element: <FriendsPage /> },
+      { path: '/players/:playerId', element: <PlayerPage /> },
+      { path: '/profile', element: <ProfilePage /> },
+      { path: '/profile/edit', element: <ProfileEditPage /> },
+      { path: '/notifications', element: <NotificationsPage /> },
+      { path: '/settings', element: <SettingsPage /> },
+      {
+        element: <AuthLayout />,
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/register', element: <RegisterPage /> },
+          { path: '/register/confirm', element: <ConfirmEmailPage /> },
+          { path: '/register/nickname', element: <NicknamePage /> },
+        ],
+      },
+      { path: '*', element: <SystemState kind="not-found" /> },
+    ],
+  },
 ])

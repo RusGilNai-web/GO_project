@@ -2,12 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import type { GameState, MoveError, Point } from '../api/types'
-import { Button } from '../components/Button'
+import { Button, ButtonLink } from '../components/Button'
 import { Icon, type IconName } from '../components/Icon'
-import { MessageDialog, Modal } from '../components/Modal'
+import { Message } from '../components/EmptyState'
+import { MessageDialog, Sheet } from '../components/Modal'
+import { Page } from '../components/Page'
 import { formatPoint } from '../features/match/coordinates'
 import { PlayableBoard } from '../features/match/PlayableBoard'
+import { ConnectionDialog } from '../features/match/ConnectionDialog'
 import { PlayerRow } from '../features/match/PlayerRow'
+import { getPreferences } from '../preferences'
 
 interface Notice {
   title: string
@@ -25,6 +29,7 @@ const samePoint = (a: Point | null, b: Point | null) => a?.x === b?.x && a?.y ==
 
 function statusLine(game: GameState, selected: Point | null) {
   if (selected) return 'Для подтверждения нажмите на точку ещё раз'
+  if (game.opponentPassed) return 'Соперник спасовал'
   if (game.moveNumber === 1) return 'Выберите точку для первого хода'
   const last = game.lastMove ? `Последний ход ${formatPoint(game.lastMove, game.size)}` : 'Пас'
   return `Ход ${game.moveNumber}  ·  ${last}`
@@ -36,11 +41,22 @@ function ActionButton(props: { icon: IconName; label: string; disabled?: boolean
       type="button"
       disabled={props.disabled}
       onClick={props.onClick}
-      className="type-caption flex h-17 flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl bg-card text-on-action active:bg-card-pressed disabled:cursor-default disabled:text-ink-disabled disabled:active:bg-card"
+      className="type-caption flex h-17 flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl bg-card text-on-action active:bg-card-pressed disabled:cursor-default disabled:text-ink-disabled disabled:active:bg-card"
     >
-      <Icon name={props.icon} />
+      <Icon name={props.icon} size={22} className={props.disabled ? '' : 'text-action-subtle'} />
       {props.label}
     </button>
+  )
+}
+
+export function GameUnavailable() {
+  const navigate = useNavigate()
+  return (
+    <Page title="Партия" onBack={() => navigate('/')}>
+      <Message title="Партия недоступна" text="Проверьте список текущих партий">
+        <ButtonLink to="/history" variant="secondary">Все партии</ButtonLink>
+      </Message>
+    </Page>
   )
 }
 
@@ -56,14 +72,14 @@ function Match({ gameId }: { gameId: string }) {
   const [selected, setSelected] = useState<Point | null>(null)
   const [zoomed, setZoomed] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const [overlay, setOverlay] = useState<'menu' | 'resign' | null>(null)
+  const [overlay, setOverlay] = useState<'menu' | 'resign' | 'scoring' | null>(null)
   const [sending, setSending] = useState(false)
   const [requesting, setRequesting] = useState(false)
   const moveNumber = useRef<number>(undefined)
 
   useEffect(
     () =>
-      api.subscribe(gameId, (next) => {
+      api.games.subscribe(gameId, (next) => {
         // Подсказка относится к позиции, для которой показана.
         if (moveNumber.current !== undefined && next?.moveNumber !== moveNumber.current) setNotice(null)
         moveNumber.current = next?.moveNumber
@@ -79,23 +95,16 @@ function Match({ gameId }: { gameId: string }) {
   }, [phase, gameId, navigate])
 
   if (game === undefined) return null
-  if (game === null) {
-    return (
-      <main className="app-column items-center justify-center gap-1 p-4 text-center">
-        <h1 className="type-section">Партия недоступна</h1>
-        <p className="type-small text-ink-secondary">Проверьте список текущих партий</p>
-        <Button variant="secondary" className="mt-3" onClick={() => navigate('/history')}>
-          Все партии
-        </Button>
-      </main>
-    )
-  }
+  if (game === null) return <GameUnavailable />
+  if (game.phase === 'scoring' || game.phase === 'finished') return null
 
   const opponentColor = game.myColor === 'black' ? 'white' : 'black'
   const opponent = game.players[opponentColor]
   const againstBot = opponent.kind === 'bot'
   const myTurn = game.phase === 'active' && game.toMove === game.myColor
-  const blocked = !myTurn || sending || requesting
+  // Пока своей связи нет, партией управлять нельзя.
+  const online = game.connection === 'online' || game.connection === 'opponent-lost'
+  const blocked = !online || !myTurn || sending || requesting
 
   function select(point: Point) {
     setNotice(null)
@@ -110,10 +119,17 @@ function Match({ gameId }: { gameId: string }) {
     }
     if (!samePoint(selected, point)) return select(point)
     setSending(true)
-    const result = await api.playMove(gameId, point)
+    const result = await api.games.playMove(gameId, point)
     setSending(false)
     setSelected(null)
+    if (result.ok && getPreferences().vibration) navigator.vibrate?.(20)
     if (!result.ok) setNotice(moveErrors[result.error])
+  }
+
+  function pass() {
+    setSelected(null)
+    setOverlay(null)
+    void api.games.pass(gameId)
   }
 
   async function handleUndo() {
@@ -122,7 +138,7 @@ function Match({ gameId }: { gameId: string }) {
     if (!againstBot) {
       setNotice({ title: 'Запрос на отмену отправлен', text: `Ждём ответа. Соперник: ${opponent.name}` })
     }
-    const answer = await api.requestUndo(gameId)
+    const answer = await api.games.requestUndo(gameId)
     setRequesting(false)
     setNotice(
       answer === 'accepted'
@@ -135,17 +151,17 @@ function Match({ gameId }: { gameId: string }) {
     setOverlay(null)
     setRequesting(true)
     if (!againstBot) setNotice({ title: 'Пауза предложена', text: 'До ответа соперника игра продолжается' })
-    const answer = await api.requestPause(gameId)
+    const answer = await api.games.requestPause(gameId)
     setRequesting(false)
     setNotice(answer === 'accepted' ? null : { title: 'Пауза отклонена', text: 'Игра продолжается' })
   }
 
   return (
     <main className="app-column px-3 pb-6">
-      <title>Партия — Тихий ход</title>
+      <title>Партия — Гошка</title>
       <header className="mt-4.5 flex h-11 shrink-0 items-center">
         <Link to="/" aria-label="На главную" className="-ml-2 flex h-11 w-9.5 items-center justify-center text-accent">
-          <Icon name="back" scale={1.8} />
+          <Icon name="back" size={20} />
         </Link>
         <h1 className="type-compact">Партия</h1>
         {game.size > 9 && (
@@ -164,6 +180,7 @@ function Match({ gameId }: { gameId: string }) {
         <PlayableBoard
           game={game}
           selected={selected}
+          previewColor={game.myColor}
           zoomed={zoomed}
           disabled={blocked}
           onPoint={handlePoint}
@@ -184,25 +201,19 @@ function Match({ gameId }: { gameId: string }) {
       </div>
 
       <div className="flex shrink-0 gap-2">
-        <ActionButton icon="undo" label="Отменить ход" disabled={!game.canUndo || requesting} onClick={handleUndo} />
+        <ActionButton icon="undo" label="Отменить ход" disabled={!online || !game.canUndo || requesting} onClick={handleUndo} />
         <ActionButton
           icon="pass"
           label="Пас"
           disabled={blocked}
-          onClick={() => {
-            setSelected(null)
-            void api.pass(gameId)
-          }}
+          onClick={() => (game.opponentPassed ? setOverlay('scoring') : pass())}
         />
-        <ActionButton icon="more" label="Ещё" onClick={() => setOverlay('menu')} />
+        <ActionButton icon="more" label="Ещё" disabled={!online} onClick={() => setOverlay('menu')} />
       </div>
 
       {overlay === 'menu' && (
-        <Modal label="Действия партии" placement="bottom" onClose={() => setOverlay(null)}>
-          <div className="flex h-9 justify-center pt-4">
-            <span className="h-1 w-8 rounded-full bg-ink-secondary" />
-          </div>
-          <div className="type-action flex flex-col px-6 pb-6">
+        <Sheet label="Действия партии" onClose={() => setOverlay(null)}>
+          <div className="type-action flex flex-col">
             <button
               type="button"
               disabled={requesting}
@@ -215,21 +226,42 @@ function Match({ gameId }: { gameId: string }) {
               Сдаться
             </button>
           </div>
-        </Modal>
+        </Sheet>
       )}
 
       {overlay === 'resign' && (
         <MessageDialog title="Сдаться в этой партии?" text="Соперник победит" onClose={() => setOverlay(null)}>
           <Button onClick={() => setOverlay(null)}>Продолжить игру</Button>
-          <Button variant="secondary" onClick={() => void api.resign(gameId)}>
+          <Button variant="secondary" onClick={() => void api.games.resign(gameId)}>
             Сдаться
           </Button>
         </MessageDialog>
       )}
 
+      {overlay === 'scoring' && (
+        <MessageDialog title="Перейти к подсчёту?" text="После двух пасов подряд начнётся подсчёт очков" onClose={() => setOverlay(null)}>
+          <Button onClick={pass}>Пас и подсчёт</Button>
+          <Button variant="secondary" onClick={() => setOverlay(null)}>Продолжить игру</Button>
+        </MessageDialog>
+      )}
+
+      {game.incoming && (
+        <MessageDialog
+          title={game.incoming === 'undo' ? 'Отменить ход?' : 'Поставить на паузу?'}
+          text={`${opponent.name} ${game.incoming === 'undo' ? 'просит отменить последний ход' : 'предлагает приостановить партию'}`}
+        >
+          <Button onClick={() => api.games.answerRequest(gameId, true)}>
+            {game.incoming === 'undo' ? 'Разрешить' : 'Принять'}
+          </Button>
+          <Button variant="secondary" onClick={() => api.games.answerRequest(gameId, false)}>Отклонить</Button>
+        </MessageDialog>
+      )}
+
+      <ConnectionDialog connection={game.connection} myTurn={game.toMove === game.myColor} onReconnect={() => api.games.reconnect(gameId)} />
+
       {game.phase === 'paused' && (
         <MessageDialog title="Игра на паузе">
-          <Button onClick={() => void api.resume(gameId)}>Продолжить игру</Button>
+          <Button onClick={() => void api.games.resume(gameId)}>Продолжить игру</Button>
         </MessageDialog>
       )}
     </main>

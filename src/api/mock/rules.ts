@@ -1,4 +1,4 @@
-import type { BoardSize, Color, MoveError, Point } from '../types'
+import type { BoardSize, Color, MoveError, Point, Scoring } from '../types'
 
 type Stones = (Color | null)[]
 
@@ -14,19 +14,19 @@ function neighbours(index: number, size: BoardSize) {
   return result
 }
 
-function group(stones: Stones, start: number, size: BoardSize) {
+/** Связная область одинаковых точек и то, с чем она граничит. */
+function region(stones: Stones, start: number, size: BoardSize) {
   const members = new Set([start])
-  let hasLiberty = false
+  const borders = new Set<Color | null>()
   for (const index of members) {
     for (const next of neighbours(index, size)) {
-      if (stones[next] === null) hasLiberty = true
-      else if (stones[next] === stones[start]) members.add(next)
+      if (stones[next] === stones[start]) members.add(next)
+      else borders.add(stones[next]!)
     }
   }
-  return { members, hasLiberty }
+  return { members, borders }
 }
 
-/** Правила для заглушки сервера: захват, запрет самоубийства, ко. */
 export function applyMove(
   stones: Stones,
   size: BoardSize,
@@ -42,12 +42,47 @@ export function applyMove(
   let captured = 0
   for (const neighbour of neighbours(index, size)) {
     if (next[neighbour] !== opposite(color)) continue
-    const { members, hasLiberty } = group(next, neighbour, size)
-    if (hasLiberty) continue
+    const { members, borders } = region(next, neighbour, size)
+    if (borders.has(null)) continue
     for (const member of members) next[member] = null
     captured += members.size
   }
-  if (!group(next, index, size).hasLiberty) return { error: 'suicide' }
+  if (!region(next, index, size).borders.has(null)) return { error: 'suicide' }
   if (previous && next.every((stone, i) => stone === previous[i])) return { error: 'ko' }
   return { stones: next, captured }
+}
+
+/** Мёртвыми отмечают всю группу сразу. */
+export function toggleGroup(stones: Stones, dead: number[], index: number, size: BoardSize) {
+  if (!stones[index]) return dead
+  const { members } = region(stones, index, size)
+  return dead.includes(index) ? dead.filter((i) => !members.has(i)) : [...dead, ...members]
+}
+
+/** Китайский подсчёт: живые камни и территория, белым добавляется коми. */
+export function countScore(
+  stones: Stones,
+  dead: number[],
+  size: BoardSize,
+  komi: number,
+): Pick<Scoring, 'territory' | 'score'> {
+  const alive = stones.map((stone, i) => (dead.includes(i) ? null : stone))
+  const territory: Stones = alive.map(() => null)
+  const seen = new Set<number>()
+  alive.forEach((stone, i) => {
+    if (stone || seen.has(i)) return
+    const { members, borders } = region(alive, i, size)
+    const owner = borders.size === 1 ? [...borders][0]! : null
+    for (const member of members) {
+      seen.add(member)
+      territory[member] = owner
+    }
+  })
+  const side = (color: Color, bonus: number) => {
+    const count = (list: Stones) => list.filter((stone) => stone === color).length
+    const living = count(alive)
+    const points = count(territory)
+    return { stones: living, points, komi: bonus, total: living + points + bonus }
+  }
+  return { territory, score: { black: side('black', 0), white: side('white', komi) } }
 }
