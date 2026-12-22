@@ -1,0 +1,237 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
+import { api } from '../api'
+import type { GameState, MoveError, Point } from '../api/types'
+import { Button } from '../components/Button'
+import { Icon, type IconName } from '../components/Icon'
+import { MessageDialog, Modal } from '../components/Modal'
+import { formatPoint } from '../features/match/coordinates'
+import { PlayableBoard } from '../features/match/PlayableBoard'
+import { PlayerRow } from '../features/match/PlayerRow'
+
+interface Notice {
+  title: string
+  text: string
+}
+
+const moveErrors: Record<MoveError, Notice> = {
+  occupied: { title: 'Точка уже занята', text: 'Выберите другое пересечение' },
+  ko: { title: 'Такой ход повторяет позицию', text: 'По правилу ко сначала сыграйте в другом месте' },
+  suicide: { title: 'У группы не останется свобод', text: 'Выберите другое пересечение' },
+  'not-your-turn': { title: 'Сейчас ход соперника', text: 'Дождитесь своей очереди' },
+}
+
+const samePoint = (a: Point | null, b: Point | null) => a?.x === b?.x && a?.y === b?.y
+
+function statusLine(game: GameState, selected: Point | null) {
+  if (selected) return 'Для подтверждения нажмите на точку ещё раз'
+  if (game.moveNumber === 1) return 'Выберите точку для первого хода'
+  const last = game.lastMove ? `Последний ход ${formatPoint(game.lastMove, game.size)}` : 'Пас'
+  return `Ход ${game.moveNumber}  ·  ${last}`
+}
+
+function ActionButton(props: { icon: IconName; label: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={props.disabled}
+      onClick={props.onClick}
+      className="type-caption flex h-17 flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl bg-card text-on-action active:bg-card-pressed disabled:cursor-default disabled:text-ink-disabled disabled:active:bg-card"
+    >
+      <Icon name={props.icon} />
+      {props.label}
+    </button>
+  )
+}
+
+export function MatchPage() {
+  const { gameId = '' } = useParams()
+  // key сбрасывает выбор точки, приближение и окна при переходе в другую партию.
+  return <Match key={gameId} gameId={gameId} />
+}
+
+function Match({ gameId }: { gameId: string }) {
+  const navigate = useNavigate()
+  const [game, setGame] = useState<GameState | null>()
+  const [selected, setSelected] = useState<Point | null>(null)
+  const [zoomed, setZoomed] = useState(false)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [overlay, setOverlay] = useState<'menu' | 'resign' | null>(null)
+  const [sending, setSending] = useState(false)
+  const [requesting, setRequesting] = useState(false)
+  const moveNumber = useRef<number>(undefined)
+
+  useEffect(
+    () =>
+      api.subscribe(gameId, (next) => {
+        // Подсказка относится к позиции, для которой показана.
+        if (moveNumber.current !== undefined && next?.moveNumber !== moveNumber.current) setNotice(null)
+        moveNumber.current = next?.moveNumber
+        setGame(next)
+      }),
+    [gameId],
+  )
+
+  const phase = game?.phase
+  useEffect(() => {
+    if (phase === 'scoring') navigate(`/games/${gameId}/scoring`, { replace: true })
+    if (phase === 'finished') navigate(`/games/${gameId}/result`, { replace: true })
+  }, [phase, gameId, navigate])
+
+  if (game === undefined) return null
+  if (game === null) {
+    return (
+      <main className="app-column items-center justify-center gap-1 p-4 text-center">
+        <h1 className="type-section">Партия недоступна</h1>
+        <p className="type-small text-ink-secondary">Проверьте список текущих партий</p>
+        <Button variant="secondary" className="mt-3" onClick={() => navigate('/history')}>
+          Все партии
+        </Button>
+      </main>
+    )
+  }
+
+  const opponentColor = game.myColor === 'black' ? 'white' : 'black'
+  const opponent = game.players[opponentColor]
+  const againstBot = opponent.kind === 'bot'
+  const myTurn = game.phase === 'active' && game.toMove === game.myColor
+  const blocked = !myTurn || sending || requesting
+
+  function select(point: Point) {
+    setNotice(null)
+    setSelected(point)
+  }
+
+  async function handlePoint(point: Point) {
+    if (game!.stones[point.y * game!.size + point.x] !== null) {
+      setSelected(null)
+      setNotice(moveErrors.occupied)
+      return
+    }
+    if (!samePoint(selected, point)) return select(point)
+    setSending(true)
+    const result = await api.playMove(gameId, point)
+    setSending(false)
+    setSelected(null)
+    if (!result.ok) setNotice(moveErrors[result.error])
+  }
+
+  async function handleUndo() {
+    setSelected(null)
+    setRequesting(true)
+    if (!againstBot) {
+      setNotice({ title: 'Запрос на отмену отправлен', text: `Ждём ответа. Соперник: ${opponent.name}` })
+    }
+    const answer = await api.requestUndo(gameId)
+    setRequesting(false)
+    setNotice(
+      answer === 'accepted'
+        ? { title: 'Ход отменён', text: 'Вернулись к позиции до последнего хода' }
+        : { title: 'Отмена хода отклонена', text: 'Позиция не изменилась' },
+    )
+  }
+
+  async function handlePause() {
+    setOverlay(null)
+    setRequesting(true)
+    if (!againstBot) setNotice({ title: 'Пауза предложена', text: 'До ответа соперника игра продолжается' })
+    const answer = await api.requestPause(gameId)
+    setRequesting(false)
+    setNotice(answer === 'accepted' ? null : { title: 'Пауза отклонена', text: 'Игра продолжается' })
+  }
+
+  return (
+    <main className="app-column px-3 pb-6">
+      <title>Партия — Тихий ход</title>
+      <header className="mt-4.5 flex h-11 shrink-0 items-center">
+        <Link to="/" aria-label="На главную" className="-ml-2 flex h-11 w-9.5 items-center justify-center text-accent">
+          <Icon name="back" scale={1.8} />
+        </Link>
+        <h1 className="type-compact">Партия</h1>
+        {game.size > 9 && (
+          <button
+            type="button"
+            onClick={() => setZoomed(!zoomed)}
+            className="type-small-strong ml-auto h-11 cursor-pointer px-1 text-accent"
+          >
+            {zoomed ? 'Вся доска' : 'Приблизить'}
+          </button>
+        )}
+      </header>
+
+      <div className="mx-auto mt-[clamp(0px,calc((100dvh-690px)*0.4),40px)] flex w-full max-w-[max(280px,calc(100dvh-330px))] flex-col gap-5">
+        <PlayerRow game={game} color={opponentColor} />
+        <PlayableBoard
+          game={game}
+          selected={selected}
+          zoomed={zoomed}
+          disabled={blocked}
+          onPoint={handlePoint}
+          onSelect={select}
+        />
+        <PlayerRow game={game} color={game.myColor} />
+      </div>
+
+      <div role="status" className="type-small flex min-h-11 flex-1 pt-[clamp(0px,calc((100dvh-690px)*0.12),14px)] flex-col items-center justify-center text-center text-ink-secondary">
+        {notice ? (
+          <>
+            <p className="type-section text-ink">{notice.title}</p>
+            <p>{notice.text}</p>
+          </>
+        ) : (
+          <p className="whitespace-pre-wrap">{statusLine(game, selected)}</p>
+        )}
+      </div>
+
+      <div className="flex shrink-0 gap-2">
+        <ActionButton icon="undo" label="Отменить ход" disabled={!game.canUndo || requesting} onClick={handleUndo} />
+        <ActionButton
+          icon="pass"
+          label="Пас"
+          disabled={blocked}
+          onClick={() => {
+            setSelected(null)
+            void api.pass(gameId)
+          }}
+        />
+        <ActionButton icon="more" label="Ещё" onClick={() => setOverlay('menu')} />
+      </div>
+
+      {overlay === 'menu' && (
+        <Modal label="Действия партии" placement="bottom" onClose={() => setOverlay(null)}>
+          <div className="flex h-9 justify-center pt-4">
+            <span className="h-1 w-8 rounded-full bg-ink-secondary" />
+          </div>
+          <div className="type-action flex flex-col px-6 pb-6">
+            <button
+              type="button"
+              disabled={requesting}
+              onClick={handlePause}
+              className="h-13 cursor-pointer border-b border-line-subtle text-left disabled:text-ink-disabled"
+            >
+              {againstBot ? 'Пауза' : 'Предложить паузу'}
+            </button>
+            <button type="button" onClick={() => setOverlay('resign')} className="h-13 cursor-pointer text-left text-negative">
+              Сдаться
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {overlay === 'resign' && (
+        <MessageDialog title="Сдаться в этой партии?" text="Соперник победит" onClose={() => setOverlay(null)}>
+          <Button onClick={() => setOverlay(null)}>Продолжить игру</Button>
+          <Button variant="secondary" onClick={() => void api.resign(gameId)}>
+            Сдаться
+          </Button>
+        </MessageDialog>
+      )}
+
+      {game.phase === 'paused' && (
+        <MessageDialog title="Игра на паузе">
+          <Button onClick={() => void api.resume(gameId)}>Продолжить игру</Button>
+        </MessageDialog>
+      )}
+    </main>
+  )
+}

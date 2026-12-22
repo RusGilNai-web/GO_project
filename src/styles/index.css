@@ -1,3 +1,81 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/golos-text';
 
-/* Токены (цвета, шрифты, радиусы, три темы) переносим сюда из страницы Design system в Figma. */
+/* Токены из Figma: Design System → Foundations (GOshka/*). */
+@theme {
+  --font-sans: 'Golos Text Variable', system-ui, sans-serif;
+
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-bg: #fcf9f7;
+  --color-card: #f1ebe4;
+  --color-card-pressed: #decbb6;
+  --color-selected: #e2d8ce;
+  --color-avatar: #e2d8ce;
+
+  --color-ink: #1b1812;
+  --color-ink-secondary: #74716d;
+  --color-ink-muted: #635d50;
+  --color-ink-disabled: #b4aea7;
+  --color-accent: #4f5538;
+
+  --color-action: #dde2ce;
+  --color-action-pressed: #cdd4b9;
+  --color-on-action: #4f5538;
+  --color-action-subtle: #71745f;
+
+  --color-line: #a39a8e;
+  --color-line-subtle: #e2d8ce;
+  --color-line-card: #d9d0c6;
+  --color-line-selected: #9d8e7f;
+
+  --color-positive: #4c6245;
+  --color-negative: #805347;
+  --color-negative-bg: #e8d5cc;
+  --color-info: #896c56;
+  --color-logo: #b3cca7;
+  --color-overlay: #1b1812;
+
+  --color-board: #ddbb96;
+  --color-board-grid: #806b55;
+  --color-stone-black: #1b1812;
+  --color-stone-white: #fcf9f7;
+
+  --shadow-header: 0 6px 18px 0 #302a2014;
+  --shadow-bottom: 0 -4px 16px 0 #302a200d;
+}
+
+@utility type-page { font-size: 24px; line-height: 28px; font-weight: 600; }
+@utility type-compact { font-size: 20px; line-height: 28px; font-weight: 600; }
+@utility type-section { font-size: 16px; line-height: 24px; font-weight: 600; }
+@utility type-body { font-size: 16px; line-height: 24px; font-weight: 400; }
+@utility type-action { font-size: 16px; line-height: 24px; font-weight: 500; }
+@utility type-small { font-size: 14px; line-height: 20px; font-weight: 400; }
+@utility type-small-strong { font-size: 14px; line-height: 20px; font-weight: 500; }
+@utility type-caption { font-size: 12px; line-height: 16px; font-weight: 400; }
+@utility type-badge { font-size: 12px; line-height: 16px; font-weight: 500; }
+
+/* Колонка приложения: макет 375 × 812, на широком экране — по центру. */
+@utility app-column {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin-inline: auto;
+}
+
+@layer base {
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-action-subtle);
+    outline-offset: 2px;
+  }
+}
