@@ -1,7 +1,7 @@
 import { generatePath, Link } from 'react-router'
 import { screens } from '../app/screens'
 
-const demoParams = { inviteId: 'demo', playerId: 'demo', gameId: 'demo' }
+const demoParams = { inviteId: 'demo', playerId: 'demo', gameId: 'darya' }
 
 /** Временная заглушка с навигацией. Заменяется настоящими экранами по мере вёрстки. */
 export function ScreenStub({ title }: { title: string }) {

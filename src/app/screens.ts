@@ -1,6 +1,8 @@
-/** Экраны из документа «Экраны и функционал MVP». Бургер-меню (18) — не страница, а drawer. */
+/** Экраны из документа «Экраны и функционал MVP» и макета. */
 export const screens = [
   { path: '/', title: 'Главная' },
+  { path: '/menu', title: 'Меню' },
+  { path: '/rules', title: 'Правила игры в го' },
   { path: '/play/bot', title: 'Настройка игры с ботом' },
   { path: '/play/friend', title: 'Играть с другом' },
   { path: '/play/friend/setup', title: 'Настройка игры с другом' },
