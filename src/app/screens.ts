@@ -1,0 +1,26 @@
+/** Экраны из документа «Экраны и функционал MVP». Бургер-меню (18) — не страница, а drawer. */
+export const screens = [
+  { path: '/', title: 'Главная' },
+  { path: '/play/bot', title: 'Настройка игры с ботом' },
+  { path: '/play/friend', title: 'Играть с другом' },
+  { path: '/play/friend/setup', title: 'Настройка игры с другом' },
+  { path: '/invites/:inviteId/waiting', title: 'Ожидание соперника' },
+  { path: '/invites/:inviteId', title: 'Вход в партию по приглашению' },
+  { path: '/friends', title: 'Друзья' },
+  { path: '/players/:playerId', title: 'Профиль игрока' },
+  { path: '/notifications', title: 'Уведомления' },
+  { path: '/games/:gameId', title: 'Игра' },
+  { path: '/games/:gameId/scoring', title: 'Подсчёт очков' },
+  { path: '/games/:gameId/result', title: 'Результат партии' },
+  { path: '/history', title: 'История партий' },
+  { path: '/history/:gameId', title: 'Просмотр завершённой партии' },
+  { path: '/profile', title: 'Профиль' },
+  { path: '/profile/edit', title: 'Редактирование профиля' },
+  { path: '/settings', title: 'Настройки' },
+  { path: '/login', title: 'Вход' },
+  { path: '/register', title: 'Регистрация' },
+  { path: '/register/confirm', title: 'Подтверждение email' },
+  { path: '/register/nickname', title: 'Создание никнейма' },
+  // Под вопросом для MVP: включение восстановления пароля ещё не согласовано.
+  { path: '/recovery', title: 'Восстановление доступа' },
+] as const
