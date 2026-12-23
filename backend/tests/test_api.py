@@ -1,4 +1,5 @@
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from concurrent.futures import ThreadPoolExecutor
@@ -155,6 +156,81 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(ws.receive_json()["myColor"],"white")
             self.action(gid,a,"move",point={"x":4,"y":4})
             self.assertEqual(ws.receive_json()["stones"][40],"black")
+
+    def test_move_response_is_authoritative_actor_view(self):
+        a,b,gid,_=self.pair()
+        start=self.get(f"/games/{gid}",a)["version"]
+        response=self.client.post(f"/api/games/{gid}/actions",headers=a,json={
+            "kind":"move","point":{"x":4,"y":4},"version":start,"actionId":"first"})
+        self.assertEqual(response.status_code,200)
+        self.assertRegex(response.headers["Server-Timing"],r"^game;dur=\d+(\.\d+)?$")
+        result=response.json()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["game"]["myColor"],"black")
+        self.assertEqual(result["game"]["version"],start+1)
+        self.assertEqual(result["game"]["stones"][40],"black")
+        self.assertEqual(result["game"]["toMove"],"white")
+        self.assertEqual(self.action(gid,b,"move",point={"x":4,"y":4})["error"],"occupied")
+        second=self.action(gid,b,"move",point={"x":3,"y":3},version=start+1)
+        self.assertEqual(second["game"]["myColor"],"white")
+        self.assertEqual(second["game"]["version"],start+2)
+        # Idempotent retries must not return an obsolete board or mutate it again.
+        retry=self.action(gid,a,"move",point={"x":4,"y":4},version=start,actionId="first")
+        self.assertTrue(retry["ok"])
+        self.assertEqual(retry["game"]["version"],start+2)
+        self.assertEqual(retry["game"]["moveNumber"],3)
+        self.assertEqual(retry["game"]["stones"],second["game"]["stones"])
+
+    def test_socket_waits_for_its_game_commit_not_idle_polling(self):
+        a,b,gid,_=self.pair()
+        x,y,other,_=self.pair()
+        db=self.app.state.db
+        def reads(mock):
+            return sum(c.kwargs.get("write") is False for c in mock.call_args_list)
+        with patch.object(db,"tx",wraps=db.tx) as tx:
+            with self.client.websocket_connect(f"/ws/games/{gid}",headers={"origin":"http://localhost:5173"}) as ws:
+                ws.send_json({"token":b["Authorization"][7:]})
+                initial=ws.receive_json()
+                count=reads(tx)
+                time.sleep(.9)  # former implementation would read at least twice
+                self.assertEqual(reads(tx),count)
+                self.action(other,x,"move",point={"x":0,"y":0})
+                time.sleep(.5)
+                self.assertEqual(reads(tx),count, "Unrelated game woke this socket")
+                result=self.action(gid,a,"move",point={"x":4,"y":4})
+                received=ws.receive_json()
+                self.assertEqual(received["version"],initial["version"]+1)
+                self.assertEqual(received["version"],result["game"]["version"])
+                self.assertEqual(received["stones"],result["game"]["stones"])
+                self.assertEqual(received["myColor"],"white")
+
+    def test_game_socket_presence_disconnect_and_reconnect(self):
+        a,b,gid,_=self.pair()
+        url=f"/ws/games/{gid}"
+        headers={"origin":"http://localhost:5173"}
+        with self.client.websocket_connect(url,headers=headers) as wa:
+            wa.send_json({"token":a["Authorization"][7:]})
+            self.assertEqual(wa.receive_json()["connection"],"online")
+            with self.client.websocket_connect(url,headers=headers) as wb:
+                wb.send_json({"token":b["Authorization"][7:]})
+                self.assertEqual(wb.receive_json()["connection"],"online")
+            self.assertEqual(wa.receive_json()["connection"],"opponent-lost")
+            with self.client.websocket_connect(url,headers=headers) as wb:
+                wb.send_json({"token":b["Authorization"][7:]})
+                self.assertEqual(wb.receive_json()["connection"],"online")
+                self.assertEqual(wa.receive_json()["connection"],"online")
+
+    def test_rolled_back_game_does_not_notify(self):
+        a,b,gid,_=self.pair()
+        db=self.app.state.db
+        with patch.object(db,"after_game_commit") as notify:
+            with self.assertRaises(RuntimeError):
+                with db.tx() as tx:
+                    g=tx.get("games",gid)
+                    tx.save_game(g,"test_rollback","system")
+                    raise RuntimeError("rollback")
+            notify.assert_not_called()
+        self.assertEqual(self.get(f"/games/{gid}",a)["version"],1)
 
     def test_clock_timeout(self):
         a,b,gid,_=self.pair({**SETTINGS,"minutes":5})

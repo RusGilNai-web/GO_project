@@ -35,6 +35,16 @@ class PgApiTests(ApiTests):
         self.client.__enter__()
         self.addCleanup(self.client.__exit__,None,None,None)
 
+    def test_pool_reuses_postgres_connections(self):
+        db=self.app.state.db
+        pids=set()
+        for _ in range(20):
+            with db.tx(write=False) as tx:
+                pids.add(tx.one("SELECT pg_backend_pid() AS pid")["pid"])
+        self.assertLessEqual(len(pids),4)
+        self.assertGreaterEqual(len(pids),1)
+        self.assertEqual(db.pool.max_size,4)
+
 if __name__=="__main__":
     result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(PgApiTests))
     sys.exit(not result.wasSuccessful())
