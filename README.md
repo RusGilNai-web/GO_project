@@ -9,6 +9,11 @@ npm run dev      # разработка
 npm run build    # проверка типов и сборка в dist
 ```
 
+## Публикация
+
+Пуш в `main` или `claude/home-and-match` собирает сайт и выкладывает его на GitHub Pages:
+https://rusgilnai-web.github.io/GO_project/. Настройка — `.github/workflows/pages.yml`.
+
 ## Как устроено
 
 | Папка | Что внутри |

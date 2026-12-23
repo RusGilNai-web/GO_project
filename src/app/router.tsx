@@ -61,4 +61,7 @@ export const router = createBrowserRouter([
       { path: '*', element: <SystemState kind="not-found" /> },
     ],
   },
-])
+], {
+  // На GitHub Pages сайт лежит в папке с именем репозитория, локально — в корне.
+  basename: import.meta.env.BASE_URL,
+})

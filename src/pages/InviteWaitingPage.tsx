@@ -23,7 +23,7 @@ export function InviteWaitingPage() {
   const { inviteId = '' } = useParams()
   const navigate = useNavigate()
   const invite = useInvite(inviteId)
-  const link = `${location.origin}/invites/${inviteId}`
+  const link = `${location.origin}${import.meta.env.BASE_URL}invites/${inviteId}`
   const copied = useCopy(link)
   const [confirming, setConfirming] = useState(false)
   const left = useCountdown(invite?.expiresAt ?? 0)
