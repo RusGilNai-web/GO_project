@@ -78,22 +78,31 @@ const invitePath = (id: string) => '/invites/' + encodeURIComponent(id)
 
 type Versioned = GameState & { version: number; scoring: (GameState['scoring'] & { revision: number }) | null }
 const gameCache = new Map<string, Versioned>()
+const actionStateListeners = new Map<string, Set<(game: Versioned) => void>>()
 type ActionKind = 'move' | 'pass' | 'resign' | 'undo' | 'pause' | 'rematch' | 'answer' |
   'answer-rematch' | 'resume' | 'toggle-dead' | 'confirm-score' | 'return-to-game'
-type Answer = { answer?: RequestAnswer; requestId?: string; gameId?: string | null }
+type Answer = { answer?: RequestAnswer; requestId?: string; gameId?: string | null; game?: Versioned }
 type ActionResult = Result<string, Answer>
 const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
 async function action(id: string, kind: ActionKind, extra: Record<string, unknown> = {}) {
   const state = gameCache.get(id)
   const actionId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
-  return post<ActionResult>(gamePath(id) + '/actions', {
+  const result = await post<ActionResult>(gamePath(id) + '/actions', {
     kind, actionId,
     ...((kind === 'move' || kind === 'pass') && state ? { version: state.version } : {}),
     ...((kind === 'toggle-dead' || kind === 'confirm-score') && state?.scoring
       ? { revision: state.scoring.revision } : {}),
     ...extra,
   })
+  // The HTTP response contains the authoritative position after commit. If a
+  // newer WS frame has already arrived, ignore the delayed HTTP snapshot.
+  if (result.ok && result.game?.id === id && result.game.version > (gameCache.get(id)?.version ?? -1)) {
+    const game = { ...result.game, clockAt: Date.now() }
+    gameCache.set(id, game)
+    for (const listener of actionStateListeners.get(id) ?? []) listener(game)
+  }
+  return result
 }
 
 async function simpleAction(id: string, kind: ActionKind, extra?: Record<string, unknown>) {
@@ -131,7 +140,19 @@ function subscribe<T>(kind: 'games' | 'invites', id: string, onChange: (value: T
     timer = setTimeout(connect, Math.min(5000, 400 * 2 ** Math.min(attempts++, 4)))
   }
   function markLost() {
-    if (kind === 'games' && last) onChange({ ...last, connection: 'lost' } as unknown as T)
+    if (kind === 'games' && last) {
+      last = { ...last, connection: 'lost' } as unknown as T
+      onChange(last)
+    }
+  }
+  function onActionState(game: Versioned) {
+    if (stopped || kind !== 'games' || !last) return
+    // HTTP confirms board changes, not WS connectivity/presence. Preserve
+    // the connection indicator until a fresh socket frame changes it.
+    const connection = (last as unknown as Versioned).connection
+    const next = { ...game, connection: connection === 'lost' || game.phase === 'active' ? connection : game.connection }
+    last = next as unknown as T
+    onChange(last)
   }
   async function connect() {
     if (stopped || connecting || ws) return
@@ -153,6 +174,8 @@ function subscribe<T>(kind: 'games' | 'invites', id: string, onChange: (value: T
           if (kind === 'games' && next) {
             // Server owns the clock balance; local clock is used only for display.
             const game = { ...next, clockAt: Date.now() } as unknown as Versioned
+            // HTTP and WS are independent transports and may arrive out of order.
+            if (game.version < (gameCache.get(id)?.version ?? -1)) return
             gameCache.set(id, game)
             next = game as unknown as T
           }
@@ -184,6 +207,11 @@ function subscribe<T>(kind: 'games' | 'invites', id: string, onChange: (value: T
   const set = reconnectors.get(key) ?? new Set()
   set.add(reconnect)
   reconnectors.set(key, set)
+  if (kind === 'games') {
+    const listeners = actionStateListeners.get(id) ?? new Set()
+    listeners.add(onActionState)
+    actionStateListeners.set(id, listeners)
+  }
   void connect()
   return () => {
     stopped = true
@@ -191,6 +219,11 @@ function subscribe<T>(kind: 'games' | 'invites', id: string, onChange: (value: T
     ws?.close()
     set.delete(reconnect)
     if (!set.size) reconnectors.delete(key)
+    if (kind === 'games') {
+      const listeners = actionStateListeners.get(id)
+      listeners?.delete(onActionState)
+      if (!listeners?.size) actionStateListeners.delete(id)
+    }
   }
 }
 
