@@ -30,7 +30,10 @@ function playClosing(dialog: HTMLDialogElement) {
   dialog.setAttribute('aria-hidden', 'true')
   dialog.popover = 'manual'
   document.body.append(dialog)
+  // Показ popover переводит фокус внутрь него, а он уже вернулся на кнопку, открывшую окно.
+  const focused = document.activeElement
   dialog.showPopover()
+  if (focused instanceof HTMLElement) focused.focus({ preventScroll: true })
   void Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished)).then(() => dialog.remove())
 }
 

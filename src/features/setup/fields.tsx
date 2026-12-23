@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import type { GameSettings } from '../../api/types'
+import { Button } from '../../components/Button'
 import { ChoiceGroup, RadioList, Selector } from '../../components/Choice'
 import { Collapse } from '../../components/Collapse'
 import { Icon } from '../../components/Icon'
-import { Sheet } from '../../components/Modal'
+import { MessageDialog, Sheet } from '../../components/Modal'
 import { StoneMark } from '../../components/StoneMark'
 import { formatHandicap, formatTime, plural } from '../../format'
 
@@ -124,11 +125,29 @@ export function HandicapField({ settings, onChange }: FieldProps) {
   )
 }
 
+/** Подпись под главной кнопкой. Нажатие объясняет, что такое коми. */
 export function KomiNote() {
+  const [open, setOpen] = useState(false)
   return (
-    <p className="type-caption flex items-center justify-center gap-1 text-ink-secondary">
-      <Icon name="question" size={19} />
-      Коми: 6,5 очка
-    </p>
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="type-caption -my-3.5 flex h-11 cursor-pointer items-center gap-1 self-center px-4 text-ink-secondary active:text-ink"
+      >
+        <Icon name="question" size={19} />
+        Коми: 6,5 очка
+      </button>
+      {open && (
+        <MessageDialog
+          title="Что такое коми?"
+          text="Чёрные ходят первыми, и это даёт им преимущество. Чтобы уравнять шансы, белые получают 6,5 очка при подсчёте. Из-за половины очка ничьей не бывает"
+          onClose={() => setOpen(false)}
+        >
+          <Button onClick={() => setOpen(false)}>Понятно</Button>
+        </MessageDialog>
+      )}
+    </>
   )
 }
