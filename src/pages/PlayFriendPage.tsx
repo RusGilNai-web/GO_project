@@ -29,7 +29,7 @@ const inviteByLink = (
 )
 
 function Friends() {
-  const people = useQuery(api.players.getFriends)
+  const people = useQuery('friends', api.players.getFriends)
   const [adding, setAdding] = useState(false)
   if (people.failed && !people.data) return <ListError onRetry={people.reload} />
   if (!people.data) return <Loading />
@@ -48,7 +48,7 @@ function Friends() {
     )
   }
   return (
-    <section className="mt-6 flex flex-col gap-4">
+    <section className="mt-6 flex animate-appear flex-col gap-4">
       <div className="flex h-11 items-center justify-between">
         <h2 className="type-section">Друзья</h2>
         <Link to="/play/friend/all" className="type-small-strong flex h-11 items-center gap-0.5 pl-3 text-ink-secondary">
@@ -91,7 +91,7 @@ export function PlayFriendPage() {
 /** Все друзья в сценарии приглашения: нажатие ведёт к настройке партии, а не в профиль. */
 export function PickFriendPage() {
   const back = useBack('/play/friend')
-  const people = useQuery(api.players.getFriends)
+  const people = useQuery('friends', api.players.getFriends)
   const { query, setQuery, found } = useFriendSearch(people.data?.friends)
   return (
     <Page title="Все друзья" onBack={back} className="gap-4">

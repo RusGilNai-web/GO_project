@@ -40,14 +40,14 @@ export function TextField({ label, hint, error, type, disabled, className = '', 
             aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
             className="mr-1.5 flex size-11 shrink-0 cursor-pointer items-center justify-center text-action-subtle"
           >
-            <Icon name={visible ? 'eye-off' : 'eye'} size={24} />
+            <Icon key={String(visible)} name={visible ? 'eye-off' : 'eye'} size={24} className="animate-appear [animation-duration:100ms]" />
           </button>
         ) : (
           error && <Icon name="exclamation-circle" size={18.7} stroke={1.5} className="mr-3 text-negative" />
         )}
       </div>
       {note && (
-        <p id={`${id}-note`} role={error ? 'alert' : undefined} className={`type-caption ${error ? 'text-negative' : 'text-ink-secondary'}`}>
+        <p key={note} id={`${id}-note`} role={error ? 'alert' : undefined} className={`type-caption ${error ? 'animate-appear [animation-duration:150ms]' : ''} ${error ? 'text-negative' : 'text-ink-secondary'}`}>
           {note}
         </p>
       )}

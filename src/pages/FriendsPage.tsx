@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import type { User } from '../api/types'
 import { Button, ButtonLink } from '../components/Button'
+import { Collapse } from '../components/Collapse'
 import { EmptyState } from '../components/EmptyState'
 import { AnswerButtons, FriendList, RequestRow } from '../components/FriendRow'
 import { Icon } from '../components/Icon'
@@ -13,7 +14,7 @@ import { ListError } from '../features/ListError'
 import { useFriendSearch } from '../features/useFriendSearch'
 import { useUser } from '../hooks/useApi'
 import { useBack } from '../hooks/useBack'
-import { useQuery } from '../hooks/useQuery'
+import { forgetQueries, useQuery } from '../hooks/useQuery'
 import { NotFound } from './PlayFriendPage'
 
 function Request({ user, onDone }: { user: User; onDone: () => Promise<void> }) {
@@ -25,6 +26,7 @@ function Request({ user, onDone }: { user: User; onDone: () => Promise<void> }) 
     setFailed(null)
     try {
       await api.players.answerRequest(user.id, accept)
+      forgetQueries()
       await onDone()
     } catch {
       setFailed(accept)
@@ -52,7 +54,7 @@ function Request({ user, onDone }: { user: User; onDone: () => Promise<void> }) 
 
 function Friends() {
   const back = useBack()
-  const people = useQuery(api.players.getFriends)
+  const people = useQuery('friends', api.players.getFriends)
   const { query, setQuery, found } = useFriendSearch(people.data?.friends)
   const [requestsOpen, setRequestsOpen] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -99,18 +101,18 @@ function Friends() {
       {people.failed && !people.data && <ListError onRetry={people.reload} />}
       {people.loading && !people.data && <Loading />}
       {requests.length > 0 && (
-        <section className="flex flex-col gap-4">
+        <section className="flex flex-col">
           <h2>
             <button type="button" aria-expanded={requestsOpen} onClick={() => setRequestsOpen(!requestsOpen)} className="type-compact -my-2 flex h-11 w-full cursor-pointer items-center justify-between">
               Запросы в друзья ({requests.length})
-              <Icon name="chevron-right" size={24} stroke={2} className={` ${requestsOpen ? '-rotate-90' : 'rotate-90'}`} />
+              <Icon name="chevron-right" size={24} stroke={2} className={`transition-transform duration-200 ease-in-out ${requestsOpen ? '-rotate-90' : 'rotate-90'}`} />
             </button>
           </h2>
-          {requestsOpen && (
-            <ul className="flex flex-col gap-4">
+          <Collapse open={requestsOpen}>
+            <ul className="flex flex-col gap-4 pt-4">
               {requests.map((user) => <Request key={user.id} user={user} onDone={people.reload} />)}
             </ul>
-          )}
+          </Collapse>
         </section>
       )}
       {found && (

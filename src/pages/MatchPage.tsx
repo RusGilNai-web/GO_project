@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import type { GameState, MoveError, Point } from '../api/types'
@@ -11,6 +11,7 @@ import { formatPoint } from '../features/match/coordinates'
 import { PlayableBoard } from '../features/match/PlayableBoard'
 import { ConnectionDialog } from '../features/match/ConnectionDialog'
 import { PlayerRow } from '../features/match/PlayerRow'
+import { useGame } from '../hooks/useApi'
 import { getPreferences } from '../preferences'
 
 interface Notice {
@@ -68,25 +69,22 @@ export function MatchPage() {
 
 function Match({ gameId }: { gameId: string }) {
   const navigate = useNavigate()
-  const [game, setGame] = useState<GameState | null>()
+  const game = useGame(gameId)
   const [selected, setSelected] = useState<Point | null>(null)
   const [zoomed, setZoomed] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [overlay, setOverlay] = useState<'menu' | 'resign' | 'scoring' | null>(null)
   const [sending, setSending] = useState(false)
   const [requesting, setRequesting] = useState(false)
-  const moveNumber = useRef<number>(undefined)
-
-  useEffect(
-    () =>
-      api.games.subscribe(gameId, (next) => {
-        // Подсказка относится к позиции, для которой показана.
-        if (moveNumber.current !== undefined && next?.moveNumber !== moveNumber.current) setNotice(null)
-        moveNumber.current = next?.moveNumber
-        setGame(next)
-      }),
-    [gameId],
-  )
+  // Подсказка относится к позиции, для которой показана: с новым ходом старая исчезает,
+  // а пришедшая вместе с ним остаётся.
+  const moveNumber = game?.moveNumber
+  const [noticed, setNoticed] = useState({ moveNumber, notice })
+  if (noticed.moveNumber !== moveNumber || noticed.notice !== notice) {
+    const outdated = noticed.moveNumber !== moveNumber && noticed.notice === notice
+    if (outdated) setNotice(null)
+    setNoticed({ moveNumber, notice: outdated ? null : notice })
+  }
 
   const phase = game?.phase
   useEffect(() => {
@@ -96,7 +94,6 @@ function Match({ gameId }: { gameId: string }) {
 
   if (game === undefined) return null
   if (game === null) return <GameUnavailable />
-  if (game.phase === 'scoring' || game.phase === 'finished') return null
 
   const opponentColor = game.myColor === 'black' ? 'white' : 'black'
   const opponent = game.players[opponentColor]
@@ -190,14 +187,17 @@ function Match({ gameId }: { gameId: string }) {
       </div>
 
       <div role="status" className="type-small flex min-h-11 flex-1 pt-[clamp(0px,calc((100dvh-690px)*0.12),14px)] flex-col items-center justify-center text-center text-ink-secondary">
-        {notice ? (
-          <>
-            <p className="type-section text-ink">{notice.title}</p>
-            <p>{notice.text}</p>
-          </>
-        ) : (
-          <p className="whitespace-pre-wrap">{statusLine(game, selected)}</p>
-        )}
+        {/* Сообщения заменяют друг друга в одной строке. */}
+        <div key={notice ? notice.title : selected ? 'hint' : 'move'} className="animate-appear [animation-duration:140ms]">
+          {notice ? (
+            <>
+              <p className="type-section text-ink">{notice.title}</p>
+              <p>{notice.text}</p>
+            </>
+          ) : (
+            <p className="whitespace-pre-wrap">{statusLine(game, selected)}</p>
+          )}
+        </div>
       </div>
 
       <div className="flex shrink-0 gap-2">

@@ -16,7 +16,7 @@ export function FriendSetupPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const friendId = Number(params.get('to')) || null
-  const friend = useQuery(() => (friendId ? api.players.getProfile(friendId) : Promise.resolve(null)), friendId)
+  const friend = useQuery(`player-${friendId}`, () => (friendId ? api.players.getProfile(friendId) : Promise.resolve(null)))
   const [settings, change] = useGameSettings('friend')
   const [status, setStatus] = useState<'idle' | 'creating' | 'failed'>('idle')
 

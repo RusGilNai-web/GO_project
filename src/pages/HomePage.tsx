@@ -11,8 +11,8 @@ import { Loading } from '../components/Spinner'
 import { useQuery } from '../hooks/useQuery'
 
 export function HomePage() {
-  const games = useQuery(api.games.getAll)
-  const invite = useQuery(api.invites.getIncoming)
+  const games = useQuery('games', api.games.getAll)
+  const invite = useQuery('incoming-invite', api.invites.getIncoming)
   const current = games.data?.current[0]
 
   return (
@@ -27,7 +27,7 @@ export function HomePage() {
         </header>
 
         {invite.data && (
-          <section aria-label="Приглашение" className="absolute inset-x-4 top-6 z-10 flex flex-col gap-4 rounded-lg bg-card px-6 py-3 shadow-header">
+          <section aria-label="Приглашение" className="absolute inset-x-4 top-6 animate-drop z-10 flex flex-col gap-4 rounded-lg bg-card px-6 py-3 shadow-header">
             <div className="flex items-center gap-2">
               <Avatar size={42} avatar={invite.data.from?.avatar} />
               <div>
@@ -50,7 +50,7 @@ export function HomePage() {
           </Message>
         )}
         {current && (
-          <section className="flex flex-col gap-4">
+          <section className={`flex flex-col gap-4 ${games.cached ? '' : 'animate-appear [animation-duration:180ms]'}`}>
             <div className="flex h-11 items-center justify-between">
               <h2 className="type-section">Продолжить партию</h2>
               <Link to="/history" className="type-small-strong flex h-11 items-center gap-0.5 pl-3 text-ink-secondary">

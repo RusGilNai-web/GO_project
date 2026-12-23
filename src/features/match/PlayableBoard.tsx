@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Color, GameState, Point } from '../../api/types'
 import { Board, nearestPoint, toView, VIEW } from './Board'
 import { formatPoint } from './coordinates'
@@ -34,7 +34,11 @@ export function PlayableBoard({ game, selected, previewColor, zoomed = false, di
   // Сдвиг увеличенной доски в координатах макета.
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 })
 
-  useEffect(() => {
+  // Масштаб меняется плавно, но при перетаскивании доска сразу следует за пальцем.
+  const [settling, setSettling] = useState(true)
+
+  useLayoutEffect(() => {
+    setSettling(true)
     if (!zoomed) return
     const focus = selected ?? lastMove ?? { x: (size - 1) / 2, y: (size - 1) / 2 }
     setOffset({
@@ -61,6 +65,7 @@ export function PlayableBoard({ game, selected, previewColor, zoomed = false, di
     const dy = event.clientY - start.y
     if (Math.hypot(dx, dy) > DRAG_THRESHOLD) start.moved = true
     if (start.moved && zoomed) {
+      setSettling(false)
       setOffset({ x: clampOffset(start.from.x + dx * unit()), y: clampOffset(start.from.y + dy * unit()) })
     }
   }
@@ -103,10 +108,10 @@ export function PlayableBoard({ game, selected, previewColor, zoomed = false, di
       onPointerUp={handleUp}
       onPointerCancel={() => (drag.current = null)}
       onKeyDown={handleKey}
-      className={`relative aspect-square w-full overflow-hidden rounded-lg bg-board select-none ${zoomed ? 'touch-none' : 'touch-manipulation'}`}
+      className={`shared-board relative aspect-square w-full overflow-hidden rounded-lg bg-board select-none ${zoomed ? 'touch-none' : 'touch-manipulation'}`}
     >
       <div
-        className="absolute"
+        className={`absolute ${settling ? 'transition-[width,left,top] duration-240 ease-in-out' : ''}`}
         style={{
           width: `${scale * 100}%`,
           left: `${(shift.x / VIEW) * 100}%`,
@@ -114,6 +119,7 @@ export function PlayableBoard({ game, selected, previewColor, zoomed = false, di
         }}
       >
         <Board
+          animated
           size={size}
           stones={stones}
           lastMove={lastMove}

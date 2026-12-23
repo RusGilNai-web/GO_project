@@ -45,7 +45,7 @@ export function Page({ title, documentTitle = title, onBack, right, children, bo
 
 export function BottomPanel({ children, className = 'gap-3 pb-6' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`sticky bottom-0 z-10 flex flex-col rounded-t-2xl bg-bg px-4 pt-4 shadow-bottom ${className}`}>
+    <div className={`sticky bottom-(--keyboard,0px) z-10 flex transition-[bottom] duration-250 ease-out flex-col rounded-t-2xl bg-bg px-4 pt-4 shadow-bottom ${className}`}>
       {children}
     </div>
   )

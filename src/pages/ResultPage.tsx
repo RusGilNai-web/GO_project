@@ -75,7 +75,7 @@ function Result({ gameId }: { gameId: string }) {
         lastMove={scored ? null : game.lastMove}
         dead={scored ? scored.dead : undefined}
         territory={scored ? scored.territory : undefined}
-        className={`-mx-1 mb-3.5 rounded-lg ${scored ? 'mt-3.75' : 'mt-8.75'}`}
+        className={`shared-board -mx-1 mb-3.5 rounded-lg ${scored ? 'mt-3.75' : 'mt-8.75'}`}
       />
       {scored && <ScoreRows game={game} />}
       {rematchOffered && (

@@ -13,18 +13,22 @@ import { GameUnavailable } from './MatchPage'
 export function ScoringPage() {
   const { gameId = '' } = useParams()
   const navigate = useNavigate()
-  const game = useGame(gameId)
+  const current = useGame(gameId)
+  // Пока экран меняется на партию или итог, оставляем последнюю разметку, чтобы не мигать пустотой.
+  const [marked, setMarked] = useState(current)
+  if (current?.scoring && current !== marked) setMarked(current)
+  const game = current?.scoring ? current : current && marked
   const [selected, setSelected] = useState<Point | null>(null)
   const [checking, setChecking] = useState(false)
 
-  const phase = game?.phase
+  const phase = current?.phase
   useEffect(() => {
     if (phase === 'finished') navigate(`/games/${gameId}/result`, { replace: true })
     if (phase === 'active' || phase === 'paused') navigate(`/games/${gameId}`, { replace: true })
   }, [phase, gameId, navigate])
 
   if (game === null) return <GameUnavailable />
-  if (!game?.scoring || phase !== 'scoring') return null
+  if (!game?.scoring) return null
 
   const { myConfirmed, opponent } = game.scoring
   const hint = myConfirmed
@@ -70,7 +74,9 @@ export function ScoringPage() {
         />
       </div>
       <div role="status" className="type-small flex min-h-16 flex-1 pt-4 flex-col items-center justify-center text-center text-ink-secondary">
-        {hint.map((line) => <p key={line}>{line}</p>)}
+        <div key={hint[0]} className="animate-appear">
+          {hint.map((line) => <p key={line}>{line}</p>)}
+        </div>
       </div>
 
       {opponent === 'disagreed' && !checking && (

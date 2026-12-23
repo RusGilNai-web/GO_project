@@ -8,6 +8,7 @@ import { CopyId } from '../components/CopyId'
 import { Message } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { Page } from '../components/Page'
+import { Presence } from '../components/Presence'
 import { Snackbar } from '../components/Snackbar'
 import { Loading } from '../components/Spinner'
 import { useUser } from '../hooks/useApi'
@@ -17,7 +18,7 @@ import { useQuery } from '../hooks/useQuery'
 
 function ProfileView({ title, userId, bottom }: { title: string; userId: number; bottom: (profile: PlayerProfile) => ReactNode }) {
   const back = useBack()
-  const profile = useQuery(() => api.players.getProfile(userId), userId)
+  const profile = useQuery(`player-${userId}`, () => api.players.getProfile(userId))
   const copied = useCopy(String(userId))
   const { data } = profile
 
@@ -62,7 +63,9 @@ function ProfileView({ title, userId, bottom }: { title: string; userId: number;
           </div>
         ))}
       </dl>
-      {copied.status === 'failed' && <Snackbar text="Не удалось скопировать ID" onRetry={copied.copy} />}
+      <Presence show={copied.status === 'failed'} className="mt-auto">
+        <Snackbar text="Не удалось скопировать ID" onRetry={copied.copy} />
+      </Presence>
     </Page>
   )
 }

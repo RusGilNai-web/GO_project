@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, NavLink } from 'react-router'
+import { useState, type MouseEvent } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import type { User } from '../api/types'
 import { useUser } from '../hooks/useApi'
 import { useCopy } from '../hooks/useCopy'
@@ -8,6 +8,7 @@ import { ButtonLink } from './Button'
 import { CopyId } from './CopyId'
 import { Icon, type IconName } from './Icon'
 import { Modal } from './Modal'
+import { Presence } from './Presence'
 import { Snackbar } from './Snackbar'
 
 const sections: { to: string; label: string; icon: IconName; size: number }[] = [
@@ -29,7 +30,9 @@ function Account({ user }: { user: User }) {
           <CopyId id={user.id} copied={copied} />
         </div>
       </div>
-      {copied.status === 'failed' && <Snackbar text="Не удалось скопировать ID" onRetry={copied.copy} />}
+      <Presence show={copied.status === 'failed'} className="mt-auto">
+        <Snackbar text="Не удалось скопировать ID" onRetry={copied.copy} />
+      </Presence>
     </>
   )
 }
@@ -38,6 +41,16 @@ function Account({ user }: { user: User }) {
 export function HeaderActions() {
   const [open, setOpen] = useState(false)
   const user = useUser()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+
+  /** Сначала закрываем меню, затем меняем экран, чтобы движения не накладывались. */
+  function go(event: MouseEvent, to: string) {
+    event.preventDefault()
+    setOpen(false)
+    if (to !== pathname) setTimeout(() => navigate(to), 160)
+  }
+
   return (
     <>
       <Link to="/notifications" aria-label="Уведомления" className="flex size-11 items-center justify-center">
@@ -61,7 +74,7 @@ export function HeaderActions() {
                       <p className="type-small text-ink-secondary">Чтобы сохранять партии и&nbsp;добавлять друзей</p>
                     </div>
                   </div>
-                  <ButtonLink to="/login">Войти/Зарегистрироваться</ButtonLink>
+                  <ButtonLink to="/login" onClick={(event) => go(event, '/login')}>Войти/Зарегистрироваться</ButtonLink>
                 </>
               )}
             </div>
@@ -70,7 +83,7 @@ export function HeaderActions() {
                 <NavLink
                   key={to}
                   to={to}
-                  onClick={() => setOpen(false)}
+                  onClick={(event) => go(event, to)}
                   className="type-action flex h-15 items-center gap-3 rounded-lg px-4 active:bg-card aria-[current=page]:bg-action aria-[current=page]:text-on-action"
                 >
                   <span className="flex size-8 items-center justify-center">

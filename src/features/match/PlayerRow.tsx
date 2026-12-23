@@ -52,7 +52,8 @@ export function PlayerRow({ game, color, recordCaptures }: Props) {
           <h2 className="type-section truncate">{player.name}</h2>
           {active && (
             <span
-              className={`type-badge shrink-0 rounded-md px-2 py-1 ${
+              key={status}
+              className={`type-badge ${player.kind === 'bot' && !myTurn ? 'animate-thinking' : 'animate-appear'} shrink-0 rounded-md px-2 py-1 ${
                 myTurn ? 'bg-action text-positive' : 'bg-selected text-ink-secondary'
               }`}
             >
