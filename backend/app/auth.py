@@ -13,6 +13,7 @@ from email.message import EmailMessage
 import httpx
 
 from .games import now, uid, ok, fail
+from . import mail_relay
 
 DAY = 86400000
 HOUR = 3600000
@@ -94,6 +95,8 @@ def rate(tx, key, limit, period):
 
 
 def send_code(email, code):
+    if mail_relay.configured():
+        return mail_relay.send(email, code)
     subject = "Гошка — код регистрации"
     content = (f"Ваш код регистрации: {code}. Действует 10 минут.\n"
                "Если вы не регистрировались в Гошке, проигнорируйте это письмо.")
@@ -176,7 +179,7 @@ def reserve_delivery(tx, actor, email, ip):
         ("code:"+email, 5, HOUR),
         ("mail-actor:"+actor, 5, HOUR),
         ("code-ip:"+ip, 30, HOUR),
-        ("mail-day:"+str(t//DAY), 250, DAY-t%DAY),
+        ("mail-day:"+str(t//DAY), mail_relay.DAILY_LIMIT if mail_relay.configured() else 250, DAY-t%DAY),
     ))
 
 
