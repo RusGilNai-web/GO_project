@@ -9,9 +9,10 @@ import logging
 import os
 from pathlib import Path
 import secrets
+import time
 from typing import Literal
 
-from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -149,6 +150,17 @@ def make_app(database_url=None):
     bot = Bot()
     wake = None
     bot_task = None
+    game_subscribers: dict[str, set[asyncio.Event]] = {}
+
+    def notify_game(gid, exclude=None):
+        for event in game_subscribers.get(gid, ()):
+            if event is not exclude:
+                event.set()
+
+    def committed(game_ids):
+        wake.set()
+        for gid in game_ids:
+            notify_game(gid)
 
     def scan(bot_busy):
         # No periodic DB polling when there are no scheduled tasks. This also helps free databases sleep.
@@ -216,7 +228,7 @@ def make_app(database_url=None):
         bot_task = None
         db.init()
         loop = asyncio.get_running_loop()
-        db.after_game_commit = lambda: loop.call_soon_threadsafe(wake.set)
+        db.after_game_commit = lambda ids: loop.call_soon_threadsafe(committed, ids)
         task = asyncio.create_task(background())
         try:
             yield
@@ -227,7 +239,10 @@ def make_app(database_url=None):
                 await task
             if bot_task and not bot_task.done():
                 await bot_task
-            await asyncio.to_thread(bot.close)
+            try:
+                await asyncio.to_thread(bot.close)
+            finally:
+                await asyncio.to_thread(db.close)
 
     app = FastAPI(title="Гошка API",version="0.2.0",lifespan=lifespan)
     app.state.db = db
@@ -438,7 +453,8 @@ def make_app(database_url=None):
             return games.view(g,games.user_color(g,actor)) if g else None
 
     @app.post("/api/games/{gid}/actions")
-    def game_action(gid: str,data: Action,authorization: str | None=Header(None)):
+    def game_action(gid: str,data: Action,response: Response,authorization: str | None=Header(None)):
+        started = time.perf_counter()
         with db.tx() as tx:
             actor=actor_for(tx,authorization)
             g=load_game(tx,gid,actor)
@@ -448,7 +464,13 @@ def make_app(database_url=None):
                 opponent=auth.user_for(tx,g["actors"][g["toMove"]]) if g["actors"][g["toMove"]] else None
                 if opponent:
                     auth.notify(tx,opponent["id"],"move",f"Ваш ход в партии с {g['players'][games.opposite(g['toMove'])]['name']}",link="/games/"+gid)
-            return result
+            # The caller doesn't need to wait for a separate WS message. Always
+            # create the view for this authenticated player, never the opponent.
+            if result["ok"]:
+                result = {**result, "game": games.view(g, games.user_color(g, actor))}
+        # Measure application/DB work separately from network and proxy latency.
+        response.headers["Server-Timing"] = f"game;dur={(time.perf_counter()-started)*1000:.2f}"
+        return result
 
     @app.get("/api/games/{gid}/requests/{rid}")
     def get_request(gid: str,rid: str,authorization: str | None=Header(None)):
@@ -627,12 +649,19 @@ def make_app(database_url=None):
         with db.tx(write=False) as tx:
             actor=auth.actor_for(tx,token)
             if not actor:
-                return False,None,None,None
+                return None,None,None,None
             if kind=="games":
                 g=owned_game(tx,key,actor)
-                return True,games.view(g,games.user_color(g,actor)) if g else None,g["version"] if g else None,actor if not g else g["actors"][games.opposite(games.user_color(g,actor))]
+                return actor,games.view(g,games.user_color(g,actor)) if g else None,g["version"] if g else None,g["actors"][games.opposite(games.user_color(g,actor))] if g else None
             i=invite_view(tx,tx.get("invites",key),actor)
-            return True,i,json.dumps(i,sort_keys=True),None
+            return actor,i,json.dumps(i,sort_keys=True),None
+
+    async def socket_reader(ws):
+        # Keep receiving independently of game updates, including close frames.
+        while True:
+            message = await ws.receive()
+            if message["type"] == "websocket.disconnect":
+                return
 
     @app.websocket("/ws/{kind}/{key}")
     async def socket(ws: WebSocket,kind: str,key: str):
@@ -641,44 +670,68 @@ def make_app(database_url=None):
             return
         await ws.accept()
         connection_key = None
+        changed = asyncio.Event()
+        reader = None
         try:
             # First message carries the session token, not a URL query that might be logged.
             first=await asyncio.wait_for(ws.receive_json(),timeout=5)
             token=first.get("token","") if isinstance(first,dict) else ""
             if not isinstance(token,str):
                 token=""
-            with db.tx(write=False) as tx:
-                actor = auth.actor_for(tx,token)
-            if actor and kind=="games":
-                connection_key=(key,actor)
-                presence[connection_key]=presence.get(connection_key,0)+1
-                disconnected.pop(connection_key,None)
+            # Subscribe before the first DB read; an update during that read
+            # leaves the event set and cannot be lost. Single Uvicorn worker.
+            if kind=="games":
+                game_subscribers.setdefault(key,set()).add(changed)
+            reader=asyncio.create_task(socket_reader(ws))
             previous=object()
             last=0
             while True:
-                valid,data,version,opponent=await asyncio.to_thread(subscription_data,token,kind,key)
-                if not valid:
+                changed.clear()
+                actor,data,version,opponent=await asyncio.to_thread(subscription_data,token,kind,key)
+                if not actor:
                     await ws.close(code=4401)
                     return
+                if data and kind=="games" and connection_key is None:
+                    connection_key=(key,actor)
+                    presence[connection_key]=presence.get(connection_key,0)+1
+                    disconnected.pop(connection_key,None)
+                    notify_game(key, exclude=changed)
                 if kind=="games" and data and opponent and data["phase"]=="active":
                     other=(key,opponent)
                     since=disconnected.get(other)
                     if since and now()-since>5000 and not presence.get(other):
                         data["connection"]="opponent-lost"
                     version=(version,data["connection"])
-                if version!=previous or now()-last>10000:
+                if version!=previous or now()-last>=10000:
                     await ws.send_json(data)
                     previous,last=version,now()
-                # Detect close/ping promptly while checking committed state for updates.
+                # Game changes wake the socket immediately; periodic refresh is
+                # only a fallback/heartbeat and also revalidates the session.
+                # Invites retain their existing polling and expiry behaviour.
+                waiter=asyncio.create_task(changed.wait())
                 try:
-                    message=await asyncio.wait_for(ws.receive(),timeout=.4)
-                    if message["type"]=="websocket.disconnect":
+                    done,_=await asyncio.wait((reader,waiter),timeout=10 if kind=="games" else .4,
+                        return_when=asyncio.FIRST_COMPLETED)
+                    if reader in done:
+                        reader.result()
                         return
-                except asyncio.TimeoutError:
-                    pass
+                finally:
+                    waiter.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await waiter
         except (WebSocketDisconnect, asyncio.TimeoutError, ValueError):
             return
         finally:
+            if reader is not None:
+                reader.cancel()
+                with suppress(asyncio.CancelledError, WebSocketDisconnect):
+                    await reader
+            if kind=="games":
+                subscribers=game_subscribers.get(key)
+                if subscribers is not None:
+                    subscribers.discard(changed)
+                    if not subscribers:
+                        game_subscribers.pop(key,None)
             if connection_key is not None:
                 count=presence.get(connection_key,1)-1
                 if count:
@@ -686,6 +739,8 @@ def make_app(database_url=None):
                 else:
                     presence.pop(connection_key,None)
                     disconnected[connection_key]=now()
+                    # Preserve the existing five-second disconnect grace period.
+                    asyncio.get_running_loop().call_later(5.05,notify_game,key)
 
     # Bundled, built frontend for one-command local demonstration; optional in API-only deployments.
     demo_dir = Path(__file__).resolve().parent.parent / "demo"

@@ -1,5 +1,5 @@
 """Transactional persistence. SQLite locally, PostgreSQL with DATABASE_URL."""
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import json
 import os
 import sqlite3
@@ -23,6 +23,7 @@ class DB:
     def __init__(self, url=None):
         self.url = url or os.environ.get("DATABASE_URL", "sqlite:///./go.sqlite3")
         self.after_game_commit = None
+        self.pool = None
         self.postgres = self.url.startswith(("postgresql://", "postgres://"))
         if not self.postgres:
             if not self.url.startswith("sqlite:///"):
@@ -32,51 +33,73 @@ class DB:
                 raise ValueError("Use a temporary file, not :memory:")
 
     def connect(self):
-        if self.postgres:
-            import psycopg
-            from psycopg.rows import dict_row
-            return psycopg.connect(self.url, row_factory=dict_row)
         conn = sqlite3.connect(self.path, timeout=20)
         conn.row_factory = sqlite3.Row
         return conn
 
+    @contextmanager
+    def connection(self):
+        if self.postgres:
+            if self.pool is None:
+                raise RuntimeError("Database pool is not open")
+            with self.pool.connection() as conn:
+                yield conn
+        else:
+            with closing(self.connect()) as conn:
+                yield conn
+
     def init(self):
-        conn = self.connect()
+        if self.postgres:
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
+            # One warm connection, small bounded pool suitable for a free instance.
+            self.pool = ConnectionPool(self.url, kwargs={"row_factory": dict_row},
+                min_size=1, max_size=4, max_idle=60, timeout=10, open=False,
+                check=ConnectionPool.check_connection)
         try:
-            for stmt in SCHEMA.split(";"):
-                if stmt.strip():
-                    conn.execute(stmt)
-            conn.execute("INSERT INTO write_lock(id) VALUES (1) ON CONFLICT(id) DO NOTHING")
-            conn.commit()
-        finally:
-            conn.close()
+            if self.pool is not None:
+                self.pool.open(wait=True, timeout=20)
+            with self.connection() as conn:
+                for stmt in SCHEMA.split(";"):
+                    if stmt.strip():
+                        conn.execute(stmt)
+                conn.execute("INSERT INTO write_lock(id) VALUES (1) ON CONFLICT(id) DO NOTHING")
+                conn.commit()
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        if self.pool is not None:
+            self.pool.close()
+            self.pool = None
 
     @contextmanager
     def tx(self, write=True):
-        conn = self.connect()
-        try:
-            if write:
-                # A DB-wide write lock is simple and safe for this small MVP.
-                if self.postgres:
-                    conn.execute("SELECT id FROM write_lock WHERE id=1 FOR UPDATE")
-                else:
-                    conn.execute("BEGIN IMMEDIATE")
-            tx = Tx(conn, self.postgres)
-            yield tx
-            conn.commit()
-            if tx.game_changed and self.after_game_commit:
-                self.after_game_commit()
-        except BaseException:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+        with self.connection() as conn:
+            try:
+                if write:
+                    # Preserve the global write lock and atomic gameplay updates.
+                    if self.postgres:
+                        conn.execute("SELECT id FROM write_lock WHERE id=1 FOR UPDATE")
+                    else:
+                        conn.execute("BEGIN IMMEDIATE")
+                tx = Tx(conn, self.postgres)
+                yield tx
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
+        # Notify subscribers only after commit AND release of the connection.
+        callback = self.after_game_commit
+        if tx.changed_games and callback:
+            callback(frozenset(tx.changed_games))
 
 
 class Tx:
     def __init__(self, conn, postgres):
         self.conn, self.postgres = conn, postgres
-        self.game_changed = False
+        self.changed_games = set()
 
     def execute(self, query, params=()):
         return self.conn.execute(query.replace("?", "%s") if self.postgres else query, params)
@@ -107,7 +130,7 @@ class Tx:
 
     def save_game(self, game, event, actor):
         # The authoritative state and the immutable event are committed together.
-        self.game_changed = True
+        self.changed_games.add(game["id"])
         game["version"] += 1
         self.put("games", game["id"], game)
         self.execute("INSERT INTO game_events(game_id,version,event,actor,payload) VALUES (?,?,?,?,?)",
