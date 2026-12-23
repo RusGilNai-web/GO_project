@@ -1,4 +1,6 @@
 import os
+from io import StringIO
+from contextlib import redirect_stdout, redirect_stderr
 import unittest
 from unittest.mock import patch
 import httpx
@@ -21,3 +23,10 @@ class MailTests(unittest.TestCase):
         with patch.dict(os.environ,{"BREVO_API_KEY":"test"},clear=True):
             with self.assertRaises(RuntimeError):
                 send_code("recipient@example.com","123456")
+
+    def test_no_development_code_logging(self):
+        out = StringIO()
+        with patch.dict(os.environ,{"GO_DEV_MAIL":"1"},clear=True), redirect_stdout(out), redirect_stderr(out):
+            with self.assertRaises(RuntimeError):
+                send_code("recipient@example.com","123456")
+        self.assertEqual(out.getvalue(), "")
