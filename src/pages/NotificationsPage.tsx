@@ -49,7 +49,9 @@ function Event({ item, onDone }: { item: Notification; onDone: () => Promise<voi
   const row = 'flex min-h-18 items-center gap-3 py-3.5'
   if (item.link) {
     return (
-      <Link to={item.link} className={row}>
+      <Link to={item.link} className={row} onClick={() => {
+        void api.notifications.markRead?.(item.id).then(() => forgetQueries()).catch(() => {})
+      }}>
         {content}
         <Icon name="chevron-right" size={20} />
       </Link>
