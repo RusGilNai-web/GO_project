@@ -44,10 +44,15 @@ export function useQuery<T>(name: string, load: () => Promise<T>) {
 
   useEffect(() => {
     void reload()
+    const isLive = ['incoming-invite', 'notifications', 'friends', 'games'].includes(name)
+    const timer = isLive ? setInterval(() => {
+      if (!document.hidden) void reload()
+    }, name === 'incoming-invite' ? 2500 : 8000) : undefined
     return () => {
+      clearInterval(timer)
       request.current++
     }
-  }, [reload])
+  }, [reload, name])
 
   return { ...state, reload }
 }
