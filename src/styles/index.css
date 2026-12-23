@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/golos-text';
+@import './motion.css';
 
 /* Токены из Figma: Design System → Foundations (GOshka/*). */
 @theme {

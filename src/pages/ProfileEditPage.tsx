@@ -42,7 +42,7 @@ function ProfileForm({ user }: { user: User }) {
       bottom={
         status === 'failed' ? (
           <>
-            <div role="alert" className="flex flex-col gap-1 text-center">
+            <div role="alert" className="flex animate-rise flex-col gap-1 text-center">
               <p className="type-section">Изменения не сохранены</p>
               <p className="type-small text-ink-secondary">Проверьте соединение</p>
             </div>
@@ -56,7 +56,9 @@ function ProfileForm({ user }: { user: User }) {
       }
     >
       <div className="flex flex-col items-center gap-4 pt-8">
-        <Avatar size={126} avatar={avatar} />
+        <span key={avatar} className="animate-appear rounded-full">
+          <Avatar size={126} avatar={avatar} />
+        </span>
         <div role="radiogroup" aria-label="Аватар" className="grid grid-cols-5 gap-x-2 gap-y-4">
           {avatars.map(({ id, label }) => (
             <label key={id} className="flex size-15 cursor-pointer items-center justify-center rounded-full border-2 border-transparent has-checked:border-accent has-focus-visible:outline-2 has-focus-visible:outline-action-subtle">

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router'
 import { Spinner } from './Spinner'
 
@@ -19,6 +19,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Button({ variant = 'primary', icon, loading, disabled, className = '', children, ...props }: ButtonProps) {
+  // Содержимое проявляется при смене состояния, но не при первом показе.
+  const [first] = useState(loading)
+  const [changed, setChanged] = useState(false)
+  if (!changed && loading !== first) setChanged(true)
   return (
     <button
       type="button"
@@ -29,8 +33,10 @@ export function Button({ variant = 'primary', icon, loading, disabled, className
       } ${className}`}
       {...props}
     >
-      {loading ? <Spinner /> : icon}
-      {loading || children}
+      <span key={String(loading || 'idle')} className={`flex min-w-0 items-center justify-center gap-3 ${changed ? 'animate-appear [animation-duration:120ms]' : ''}`}>
+        {loading ? <Spinner /> : icon}
+        {loading || children}
+      </span>
     </button>
   )
 }

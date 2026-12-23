@@ -1,5 +1,6 @@
 import { createBrowserRouter, Outlet, ScrollRestoration } from 'react-router'
 import { AuthLayout } from '../features/auth/AuthLayout'
+import { useKeyboardInset } from '../hooks/useKeyboardInset'
 import { ConfirmEmailPage, LoginPage, NicknamePage, RegisterPage } from '../pages/AuthPages'
 import { BotSetupPage } from '../pages/BotSetupPage'
 import { FriendSetupPage } from '../pages/FriendSetupPage'
@@ -19,15 +20,21 @@ import { RulesPage } from '../pages/RulesPage'
 import { ScoringPage } from '../pages/ScoringPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { SystemState } from '../pages/SystemState'
+import { addNavigationMotion } from './navigationMotion'
+
+function Root() {
+  useKeyboardInset()
+  return (
+    <>
+      <Outlet />
+      <ScrollRestoration />
+    </>
+  )
+}
 
 export const router = createBrowserRouter([
   {
-    element: (
-      <>
-        <Outlet />
-        <ScrollRestoration />
-      </>
-    ),
+    element: <Root />,
     errorElement: <SystemState kind="error" onRetry={() => location.reload()} />,
     children: [
       { path: '/', element: <HomePage /> },
@@ -65,3 +72,5 @@ export const router = createBrowserRouter([
   // На GitHub Pages сайт лежит в папке с именем репозитория, локально — в корне.
   basename: import.meta.env.BASE_URL,
 })
+
+addNavigationMotion(router)

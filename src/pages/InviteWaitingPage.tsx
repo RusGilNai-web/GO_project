@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon'
 import { MessageDialog } from '../components/Modal'
 import { Page } from '../components/Page'
 import { ParamsSummary } from '../components/ParamsSummary'
+import { Presence } from '../components/Presence'
 import { Snackbar } from '../components/Snackbar'
 import { formatSeconds } from '../format'
 import { useInvite } from '../hooks/useApi'
@@ -80,7 +81,7 @@ export function InviteWaitingPage() {
         ) : (
           <>
             <QRCodeSVG value={link} size={204} bgColor="transparent" title="QR-код со ссылкой на партию" />
-            <div className="-mb-2 flex w-full gap-2">
+            <div className="-mb-2 flex w-full animate-appear gap-2">
               <button type="button" onClick={copied.copy} className={`${tile} ${copied.status === 'copied' ? 'bg-action' : ''}`}>
                 <Icon name={copied.status === 'copied' ? 'check' : 'copy'} size={24} />
                 {copied.status === 'copied' ? 'Ссылка скопирована' : 'Копировать ссылку'}
@@ -92,12 +93,16 @@ export function InviteWaitingPage() {
             </div>
           </>
         )}
-        <ParamsSummary invite={invite} />
+        <div className="w-full animate-appear">
+          <ParamsSummary invite={invite} />
+        </div>
       </div>
       <p role="timer" className="type-small mt-4 mb-4 text-center text-ink-secondary tabular-nums">
         До истечения приглашения&ensp;{formatSeconds(left)}
       </p>
-      {copied.status === 'failed' && <Snackbar text="Ссылка не скопирована" onRetry={copied.copy} />}
+      <Presence show={copied.status === 'failed'} className="mt-auto">
+        <Snackbar text="Ссылка не скопирована" onRetry={copied.copy} />
+      </Presence>
 
       {confirming && (
         <MessageDialog

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api'
 import { Button } from '../components/Button'
+import { Collapse } from '../components/Collapse'
 import { RadioList, Selector } from '../components/Choice'
 import { Icon } from '../components/Icon'
 import { Sheet } from '../components/Modal'
@@ -68,28 +69,26 @@ export function BotSetupPage() {
         <Selector label="Сложность бота" strong value={level} onClick={() => setLevelsOpen(true)} />
       </Field>
       <SizeField settings={settings} onChange={change} icon={<Icon name="grid" size={24.9} stroke={2} />} />
-      <section className="flex flex-col gap-6 border-t border-line-subtle pt-6">
+      <section className="flex flex-col border-t border-line-subtle pt-6">
         <div>
           <h2>
             <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="type-section -my-2.5 flex h-11 w-full cursor-pointer items-center gap-2">
               <Icon name="filter" size={21.3} stroke={2} />
               Дополнительные параметры
-              <Icon name="chevron-right" size={24} stroke={2} className={`ml-auto ${expanded ? '-rotate-90' : 'rotate-90'}`} />
+              <Icon name="chevron-right" size={24} stroke={2} className={`ml-auto transition-transform duration-220 ease-in-out ${expanded ? '-rotate-90' : 'rotate-90'}`} />
             </button>
           </h2>
-          {!expanded && (
-            <p className="type-caption mt-2 text-ink-secondary">
+          <Collapse open={!expanded}>
+            <p className="type-caption pt-2 text-ink-secondary">
               {colorText} · {formatTime(minutes)} · {formatHandicap(handicap, ' ')}
             </p>
-          )}
+          </Collapse>
         </div>
-        {expanded && (
-          <>
-            <ColorField settings={settings} onChange={change} />
-            <TimeField settings={settings} onChange={change} />
-            <HandicapField settings={settings} onChange={change} />
-          </>
-        )}
+        <Collapse open={expanded} className="flex flex-col gap-6 *:first:pt-6">
+          <ColorField settings={settings} onChange={change} />
+          <TimeField settings={settings} onChange={change} />
+          <HandicapField settings={settings} onChange={change} />
+        </Collapse>
       </section>
 
       {levelsOpen && (

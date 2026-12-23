@@ -46,8 +46,8 @@ export function InvitePage() {
     <div className="app-column">
       <title>Приглашение в партию — Гошка</title>
       <main className={`flex flex-1 flex-col ${invite.from ? 'pt-8' : 'pt-14'}`}>
-        <img src={art('invite')} alt="" width={374} height={261} className="w-full" />
-        <div className="flex flex-col items-center gap-4 px-4 pt-8">
+        <img src={art('invite')} alt="" width={374} height={261} className="w-full animate-appear [animation-duration:260ms]" />
+        <div className="flex animate-appear flex-col items-center gap-4 px-4 pt-8 [animation-duration:200ms]">
           <h1 className="type-page">Приглашение в партию</h1>
           {invite.from && (
             <p className="type-small-strong flex items-center gap-2 text-ink-secondary">

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { GameSettings } from '../../api/types'
 import { ChoiceGroup, RadioList, Selector } from '../../components/Choice'
+import { Collapse } from '../../components/Collapse'
 import { Icon } from '../../components/Icon'
 import { Sheet } from '../../components/Modal'
 import { StoneMark } from '../../components/StoneMark'
@@ -33,12 +34,15 @@ export function SizeField({ settings, onChange, icon }: FieldProps & { icon?: Re
 }
 
 function HandicapNote({ handicap }: { handicap: GameSettings['handicap'] }) {
-  if (!handicap) return null
   return (
-    <p className="type-caption -mt-1 flex items-center gap-1 text-info">
-      <Icon name="exclamation-circle" size={18.7} className="-mx-px" />
-      {handicap.to === 'me' ? 'Вы играете чёрными, так как получаете фору' : 'Вы играете белыми, так как фора у соперника'}
-    </p>
+    <div className="-mt-3">
+      <Collapse open={Boolean(handicap)}>
+        <p className="type-caption flex items-center gap-1 pt-2 text-info">
+          <Icon name="exclamation-circle" size={18.7} className="-mx-px" />
+          {handicap?.to === 'opponent' ? 'Вы играете белыми, так как фора у соперника' : 'Вы играете чёрными, так как получаете фору'}
+        </p>
+      </Collapse>
+    </div>
   )
 }
 

@@ -27,7 +27,7 @@ export function Avatar({ size, avatar = 'default', kind = 'human', className = '
   const image = files[`../assets/avatars/${avatar}.webp`]
   return (
     <span
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full ${className}`}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full transition-colors duration-160 ${className}`}
       style={{ width: size, height: size }}
     >
       {image ? (

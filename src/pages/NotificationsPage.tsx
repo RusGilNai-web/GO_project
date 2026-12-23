@@ -10,7 +10,7 @@ import { Icon } from '../components/Icon'
 import { Page } from '../components/Page'
 import { Loading } from '../components/Spinner'
 import { useBack } from '../hooks/useBack'
-import { useQuery } from '../hooks/useQuery'
+import { forgetQueries, useQuery } from '../hooks/useQuery'
 
 function Event({ item, onDone }: { item: Notification; onDone: () => Promise<void> }) {
   const [pending, setPending] = useState(false)
@@ -21,6 +21,7 @@ function Event({ item, onDone }: { item: Notification; onDone: () => Promise<voi
     setFailed(false)
     try {
       await api.players.answerRequest(item.userId!, accept)
+      forgetQueries()
       await onDone()
     } catch {
       setFailed(true)
@@ -64,7 +65,7 @@ function Event({ item, onDone }: { item: Notification; onDone: () => Promise<voi
 
 export function NotificationsPage() {
   const back = useBack()
-  const { data, failed, loading, reload } = useQuery(api.notifications.getAll)
+  const { data, failed, loading, cached, reload } = useQuery('notifications', api.notifications.getAll)
   const groups = [
     { title: 'Новые', items: data?.filter((item) => item.unread) ?? [] },
     { title: 'Ранее', items: data?.filter((item) => !item.unread) ?? [] },
@@ -79,8 +80,8 @@ export function NotificationsPage() {
       )}
       {data?.length === 0 && <EmptyState image="quiet-bell" width={302} height={279} className="gap-4 pt-16" title="Пока нет уведомлений" />}
       <div className="flex flex-col gap-6 pt-3">
-        {groups.map(({ title, items }) => (
-          <section key={title} className="flex flex-col gap-1">
+        {groups.map(({ title, items }, i) => (
+          <section key={title} className={`flex flex-col gap-1 ${cached ? '' : 'animate-rise'}`} style={{ animationDelay: `${i * 60}ms` }}>
             <h2 className="type-section">{title}</h2>
             <ul className="flex flex-col gap-1">
               {items.map((item) => (

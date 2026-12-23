@@ -52,8 +52,11 @@ function FormPage({ title, step, onBack, onSubmit, bottom, children }: FormPageP
       <title>{`${title} — Гошка`}</title>
       <main className="flex flex-1 flex-col px-4 pt-6 pb-6">
         <Header onBack={onBack} right={step && <span className="type-small-strong text-ink-secondary">Шаг {step} из 3</span>} />
-        <h1 className="type-page mt-49.5">{title}</h1>
-        {children}
+        {/* key перезапускает подъём формы на каждом шаге. */}
+        <div key={title} className="animate-form [--rise:38px]">
+          <h1 className="auth-title type-page mt-49.5">{title}</h1>
+          {children}
+        </div>
       </main>
       <BottomPanel className="gap-1 pb-6">{bottom}</BottomPanel>
     </form>
@@ -61,7 +64,7 @@ function FormPage({ title, step, onBack, onSubmit, bottom, children }: FormPageP
 }
 
 const FormError = ({ children }: { children: ReactNode }) => (
-  <p role="alert" className="type-small text-negative">{children}</p>
+  <p role="alert" className="type-small animate-appear text-negative">{children}</p>
 )
 
 export function LoginPage() {

@@ -54,7 +54,7 @@ export function RadioList<T extends string | number>({ label, options, value, on
             name={name}
             checked={option.value === value}
             onChange={() => onChange(option.value)}
-            className="size-5 cursor-pointer appearance-none rounded-full border border-ink-secondary checked:border-6 checked:border-accent"
+            className="size-5 cursor-pointer appearance-none rounded-full border border-ink-secondary checked:border-6 checked:border-accent [transition:border-width_120ms_var(--ease-out),border-color_120ms]"
           />
           {option.label}
         </label>
@@ -89,7 +89,7 @@ export function Switch({ label, checked, onChange }: { label: string; checked: b
         role="switch"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="relative h-7 w-12 cursor-pointer appearance-none rounded-full bg-line transition-colors before:absolute before:top-0.75 before:left-0.75 before:size-5.5 before:rounded-full before:bg-bg before:transition-transform checked:bg-action-subtle checked:before:translate-x-5"
+        className="relative h-7 w-12 cursor-pointer appearance-none rounded-full bg-line transition-colors duration-120 before:absolute before:top-0.75 before:left-0.75 before:size-5.5 before:rounded-full before:bg-bg before:transition-transform before:duration-160 before:ease-in-out checked:bg-action-subtle checked:before:translate-x-5"
       />
     </label>
   )
