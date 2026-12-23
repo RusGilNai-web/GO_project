@@ -14,10 +14,10 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-GO_DEV_MAIL=1 python -m uvicorn app.main:app --port 8000
+python -m uvicorn app.main:app --port 8000
 ```
 Открыть http://localhost:8000/ ; Swagger: /docs ; health: /health.
-GO_DEV_MAIL=1 выводит коды в локальный терминал, на публичном сервере выключен.
+Без настроенного почтового провайдера регистрация возвращает 503; игра гостем работает. Коды не печатаются даже при локальном запуске.
 Для реального бота установите GNU Go и задайте GO_BOT_ENGINE=gnugo; для KataGo — см. docs/backend-deploy.md.
 
 ## Структура
@@ -32,6 +32,6 @@ GO_DEV_MAIL=1 выводит коды в локальный терминал, н
 cd backend
 python -m unittest discover -s tests -v
 ```
-Docker Compose (из backend): скопируйте .env.example в .env, задайте POSTGRES_PASSWORD случайным hex-паролем, GO_DEV_MAIL=1 только локально и выполните docker compose up --build. Dockerfile находится в корне и сам собирает React.
+Docker Compose (из backend): скопируйте .env.example в .env, задайте POSTGRES_PASSWORD случайным hex-паролем, настройте переменные почты при необходимости и выполните docker compose up --build. Dockerfile находится в корне и сам собирает React.
 
-Тестовый Render Blueprint: бесплатные Web Service + PostgreSQL, на одном домене; временная база истекает через 30 дней. Регистрация по email требует отдельной настройки SMTP/Brevo; гостевые партии доступны сразу.
+Тестовый Render Blueprint: бесплатные Web Service + PostgreSQL, на одном домене; временная база истекает через 30 дней. Регистрация по email требует `GO_OTP_SECRET` и SMTP/Brevo; на Render используйте HTTPS Brevo. Гостевые партии доступны сразу. См. `docs/backend-deploy.md`.
