@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar'
 import { Button, ButtonLink } from '../components/Button'
 import { CopyId } from '../components/CopyId'
 import { Message } from '../components/EmptyState'
+import { HeaderActions } from '../components/HeaderActions'
 import { Icon } from '../components/Icon'
 import { Page } from '../components/Page'
 import { Presence } from '../components/Presence'
@@ -16,7 +17,14 @@ import { useBack } from '../hooks/useBack'
 import { useCopy } from '../hooks/useCopy'
 import { useQuery } from '../hooks/useQuery'
 
-function ProfileView({ title, userId, bottom }: { title: string; userId: number; bottom: (profile: PlayerProfile) => ReactNode }) {
+interface ProfileViewProps {
+  title: string
+  userId: number
+  right?: ReactNode
+  bottom: (profile: PlayerProfile) => ReactNode
+}
+
+function ProfileView({ title, userId, right, bottom }: ProfileViewProps) {
   const back = useBack()
   const profile = useQuery(`player-${userId}`, () => api.players.getProfile(userId))
   const copied = useCopy(String(userId))
@@ -24,7 +32,7 @@ function ProfileView({ title, userId, bottom }: { title: string; userId: number;
 
   if (!data) {
     return (
-      <Page title={title} onBack={back}>
+      <Page title={title} onBack={back} right={right}>
         {profile.loading ? (
           <Loading />
         ) : profile.failed ? (
@@ -49,7 +57,7 @@ function ProfileView({ title, userId, bottom }: { title: string; userId: number;
     ['Поражений', data.losses],
   ]
   return (
-    <Page title={title} onBack={back} bottom={bottom(data)}>
+    <Page title={title} onBack={back} right={right} bottom={bottom(data)}>
       <div className="flex flex-col items-center pt-12.5">
         <Avatar size={150} avatar={data.avatar} />
         <h2 className="type-page mt-4 w-full text-center wrap-break-word">{data.name}</h2>
@@ -73,7 +81,7 @@ function ProfileView({ title, userId, bottom }: { title: string; userId: number;
 export function ProfilePage() {
   const user = useUser()
   if (!user) return <Navigate to="/login" replace state={{ from: '/profile' }} />
-  return <ProfileView title="Мой профиль" userId={user.id} bottom={() => <ButtonLink to="/profile/edit">Настроить профиль</ButtonLink>} />
+  return <ProfileView title="Мой профиль" userId={user.id} right={<HeaderActions />} bottom={() => <ButtonLink to="/profile/edit">Настроить профиль</ButtonLink>} />
 }
 
 export function PlayerPage() {

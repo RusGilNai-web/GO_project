@@ -5,6 +5,7 @@ import { Button, ButtonLink } from '../components/Button'
 import { Collapse } from '../components/Collapse'
 import { EmptyState } from '../components/EmptyState'
 import { AnswerButtons, FriendList, RequestRow } from '../components/FriendRow'
+import { HeaderActions } from '../components/HeaderActions'
 import { Icon } from '../components/Icon'
 import { Page } from '../components/Page'
 import { SearchField } from '../components/SearchField'
@@ -73,7 +74,7 @@ function Friends() {
 
   if (empty) {
     return (
-      <Page title="Все друзья" onBack={back}>
+      <Page title="Все друзья" onBack={back} right={<HeaderActions />}>
         <EmptyState image="no-friends" width={305} height={265} className="gap-5 pt-6" title="Друзей пока нет" text="Добавьте друга, чтобы приглашать его в партии">
           <Button variant="secondary" className="-mt-1 max-w-[271px]" icon={<Icon name="add-friend" />} onClick={() => setAdding(true)}>
             Добавить друга
@@ -88,6 +89,7 @@ function Friends() {
     <Page
       title="Все друзья"
       onBack={back}
+      right={<HeaderActions />}
       className="gap-8"
       bottom={
         <Button icon={<Icon name="add-friend" />} onClick={() => setAdding(true)}>
@@ -137,7 +139,7 @@ export function FriendsPage() {
   const user = useUser()
   if (user) return <Friends />
   return (
-    <Page title="Все друзья" onBack={back}>
+    <Page title="Все друзья" onBack={back} right={<HeaderActions />}>
       <EmptyState
         image="guest"
         width={326}

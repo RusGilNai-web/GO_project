@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { api } from '../api'
 import { Button } from '../components/Button'
 import { Switch } from '../components/Choice'
+import { HeaderActions } from '../components/HeaderActions'
 import { Icon } from '../components/Icon'
 import { MessageDialog } from '../components/Modal'
 import { Page } from '../components/Page'
@@ -45,7 +46,7 @@ export function SettingsPage() {
   const [leaving, setLeaving] = useState(false)
 
   return (
-    <Page title="Настройки" onBack={back}>
+    <Page title="Настройки" onBack={back} right={<HeaderActions />}>
       <div className="flex flex-col gap-6 pt-7 *:not-last:border-b *:not-last:border-line-subtle *:not-last:pb-6">
         <section>
           <h2 className="type-section">Игра</h2>
