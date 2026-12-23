@@ -4,3 +4,13 @@ dist
 .env.local
 *.log
 .DS_Store
+
+# Backend runtime artifacts
+backend/demo/
+backend/.venv/
+backend/.env
+backend/.katago/
+backend/gtp_logs/
+**/__pycache__/
+**/*.sqlite3*
+.pytest_cache/

@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+dist
+.env
+.env.local
+backend/.env
+backend/.venv
+backend/.katago
+backend/gtp_logs
+backend/demo
+backend/tests
+**/__pycache__
+**/*.sqlite3*
+*.log
