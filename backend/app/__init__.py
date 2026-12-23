@@ -1,1 +1,1 @@
-"""Go game backend package."""
+"""Backend for Гошка."""
