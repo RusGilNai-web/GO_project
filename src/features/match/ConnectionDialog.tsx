@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Connection } from '../../api/types'
 import { Button, ButtonLink } from '../../components/Button'
 import { MessageDialog } from '../../components/Modal'
@@ -10,6 +11,8 @@ interface Props {
 }
 
 export function ConnectionDialog({ connection, myTurn, onReconnect }: Props) {
+  const [dismissed, setDismissed] = useState(false)
+  useEffect(() => { if (connection !== 'opponent-lost') setDismissed(false) }, [connection])
   const home = <ButtonLink to="/" variant="secondary">На главную</ButtonLink>
   switch (connection) {
     case 'online':
@@ -41,15 +44,16 @@ export function ConnectionDialog({ connection, myTurn, onReconnect }: Props) {
         </MessageDialog>
       )
     case 'opponent-lost':
+      if (dismissed) return null
       return (
         <MessageDialog
           key={connection}
           waiting
           title="Ждём соперника"
           text={myTurn ? 'Соперник потерял связь. Ваше время идёт, можно продолжать игру' : 'Соперник потерял связь. Его время продолжает идти'}
-          onClose={onReconnect}
+          onClose={() => setDismissed(true)}
         >
-          <Button onClick={onReconnect}>К доске</Button>
+          <Button onClick={() => setDismissed(true)}>К доске</Button>
         </MessageDialog>
       )
   }
