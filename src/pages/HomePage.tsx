@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { api } from '../api'
+import logo from '../assets/logo.svg'
 import { Avatar } from '../components/Avatar'
 import { Button, ButtonLink } from '../components/Button'
 import { EmptyState, Message } from '../components/EmptyState'
@@ -20,8 +21,7 @@ export function HomePage() {
       <title>Гошка</title>
       <main className="relative flex flex-1 flex-col gap-6 px-4 pt-6 pb-6">
         <header className="flex h-11 items-center gap-2">
-          {/* В макете вместо знака приложения пока цветной квадрат. */}
-          <span aria-hidden className="size-[35px] rounded-[5px] bg-logo" />
+          <img src={logo} alt="" width={35} height={35} />
           <h1 className="type-compact flex-1">Главная</h1>
           <HeaderActions />
         </header>

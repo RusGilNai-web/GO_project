@@ -33,6 +33,12 @@ https://rusgilnai-web.github.io/GO_project/. Настройка — `.github/wor
 Переходы между экранами включаются сами, правила — в `src/app/navigationMotion.ts`.
 Системную настройку «Уменьшение движения» приложение учитывает.
 
+## Пробная тёмная тема
+
+Её нет в макете, поэтому она лежит отдельно. Чтобы убрать: удалить `src/features/theme`, строку
+с `dark.css` в `src/styles/index.css`, `<ThemeToggle />` в `src/components/HeaderActions.tsx`,
+иконки `sun` и `moon` и скрипт темы в `index.html`.
+
 ## Подключение бэкенда
 
 Экраны обращаются только к `api` из `src/api/index.ts`. Нужно написать вторую реализацию

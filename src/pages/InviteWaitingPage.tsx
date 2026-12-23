@@ -80,7 +80,7 @@ export function InviteWaitingPage() {
           </div>
         ) : (
           <>
-            <QRCodeSVG value={link} size={204} bgColor="transparent" title="QR-код со ссылкой на партию" />
+            <QRCodeSVG className="qr" value={link} size={204} bgColor="transparent" title="QR-код со ссылкой на партию" />
             <div className="-mb-2 flex w-full animate-appear gap-2">
               <button type="button" onClick={copied.copy} className={`${tile} ${copied.status === 'copied' ? 'bg-action' : ''}`}>
                 <Icon name={copied.status === 'copied' ? 'check' : 'copy'} size={24} />

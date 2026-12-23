@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import type { User } from '../api/types'
 import { useUser } from '../hooks/useApi'
 import { useCopy } from '../hooks/useCopy'
+import { ThemeToggle } from '../features/theme/ThemeToggle'
 import { Avatar } from './Avatar'
 import { ButtonLink } from './Button'
 import { CopyId } from './CopyId'
@@ -37,7 +38,7 @@ function Account({ user }: { user: User }) {
   )
 }
 
-/** Колокольчик и бургер с боковым меню. */
+/** Тема, колокольчик и бургер с боковым меню. */
 export function HeaderActions() {
   const [open, setOpen] = useState(false)
   const user = useUser()
@@ -53,10 +54,11 @@ export function HeaderActions() {
 
   return (
     <>
-      <Link to="/notifications" aria-label="Уведомления" className="flex size-11 items-center justify-center">
+      <ThemeToggle />
+      <Link to="/notifications" aria-label="Уведомления" className="flex size-11 max-[359px]:size-10 items-center justify-center">
         <Icon name="notification" size={26.7} stroke={2} />
       </Link>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Меню" className="flex size-11 cursor-pointer items-center justify-center">
+      <button type="button" onClick={() => setOpen(true)} aria-label="Меню" className="flex size-11 max-[359px]:size-10 cursor-pointer items-center justify-center">
         <Icon name="menu" size={26.7} stroke={2.5} />
       </button>
       {open && (
