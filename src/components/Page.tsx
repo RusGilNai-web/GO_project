@@ -14,7 +14,7 @@ export function Header({ title, onBack, right }: HeaderProps) {
         <Icon name="back" size={21.3} stroke={2.5} />
       </button>
       {title && <h1 className="type-compact truncate">{title}</h1>}
-      {right && <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>}
+      {right && <div className="ml-auto flex shrink-0 items-center gap-2 max-[359px]:-mr-2 max-[359px]:gap-0">{right}</div>}
     </header>
   )
 }

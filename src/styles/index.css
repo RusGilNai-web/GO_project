@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/golos-text';
 @import './motion.css';
+@import '../features/theme/dark.css';
 
 /* Токены из Figma: Design System → Foundations (GOshka/*). */
 @theme {
@@ -36,13 +37,13 @@
   --color-negative: #805347;
   --color-negative-bg: #e8d5cc;
   --color-info: #896c56;
-  --color-logo: #b3cca7;
   --color-overlay: #1b1812;
 
   --color-board: #ddbb96;
   --color-board-grid: #806b55;
   --color-stone-black: #1b1812;
   --color-stone-white: #fcf9f7;
+  --color-stone-edge: #1b1812;
 
   --shadow-header: 0 6px 18px 0 #302a2014;
   --shadow-bottom: 0 -4px 16px 0 #302a200d;

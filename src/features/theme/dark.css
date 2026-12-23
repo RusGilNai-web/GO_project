@@ -1,0 +1,51 @@
+/* Пробная тёмная тема: те же токены с другими значениями. */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #26231f;
+  --color-card: #322e28;
+  --color-card-pressed: #474036;
+  --color-selected: #4b4439;
+  --color-avatar: #474036;
+
+  --color-ink: #f3eee8;
+  --color-ink-secondary: #aaa39a;
+  --color-ink-muted: #c0b7ab;
+  --color-ink-disabled: #7a7368;
+  --color-accent: #c6cea9;
+
+  --color-action: #47513a;
+  --color-action-pressed: #57634a;
+  --color-on-action: #dde4c9;
+  --color-action-subtle: #a6ac8d;
+
+  --color-line: #7b7367;
+  --color-line-subtle: #433d35;
+  --color-line-card: #464037;
+  --color-line-selected: #8c7f70;
+
+  --color-positive: #aecaa4;
+  --color-negative: #e0a493;
+  --color-negative-bg: #4b2f28;
+  --color-info: #d1ac8d;
+  --color-overlay: #000;
+
+  --color-board: #cba67f;
+  --color-board-grid: #6d5841;
+  --color-stone-black: #0c0b09;
+  --color-stone-edge: #aaa39a;
+}
+
+/* Доска светлая и в тёмной теме, поэтому метки на ней остаются тёмными. */
+[data-theme='dark'] svg.bg-board {
+  --color-accent: #4f5538;
+  --color-negative: #805347;
+}
+
+[data-theme='dark'] .modal::backdrop { background: rgb(0 0 0 / 0.6); }
+
+/* QR читается только тёмным по светлому. */
+[data-theme='dark'] .qr { background: #fcf9f7; box-shadow: 0 0 0 12px #fcf9f7; border-radius: 1px; }
+
+[data-nav='theme']::view-transition-old(root) { animation: none; }
+[data-nav='theme']::view-transition-new(root) { animation: appear 200ms var(--ease-out); }

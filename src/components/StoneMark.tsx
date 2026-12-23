@@ -4,7 +4,7 @@ export function StoneMark({ color, className = 'size-3.5' }: { color: Color; cla
   return (
     <span
       aria-hidden
-      className={`shrink-0 rounded-full border border-stone-black ${
+      className={`shrink-0 rounded-full border border-stone-edge ${
         color === 'black' ? 'bg-stone-black' : 'bg-stone-white'
       } ${className}`}
     />
