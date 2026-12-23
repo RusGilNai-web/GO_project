@@ -21,7 +21,7 @@ services:
       GO_BOT_ENGINE: gnugo
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       BREVO_FROM: ${BREVO_FROM:-}
-      GO_DEV_MAIL: ${GO_DEV_MAIL:-0}
+      GO_OTP_SECRET: ${GO_OTP_SECRET:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000,http://localhost:5173,http://127.0.0.1:5173,https://rusgilnai-web.github.io}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
