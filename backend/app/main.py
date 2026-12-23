@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager, suppress
 import json
+import hmac
 import logging
 import os
 from pathlib import Path
@@ -12,7 +13,8 @@ from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -237,6 +239,46 @@ def make_app(database_url=None):
         origins.append(render_url.rstrip("/"))
     app.add_middleware(CORSMiddleware,allow_origins=origins,allow_methods=["GET","POST"],allow_headers=["Authorization","Content-Type"],allow_credentials=False)
 
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        # Never echo credential/OTP input or exception context in an API response.
+        if request.url.path.startswith("/api/session/"):
+            return JSONResponse(status_code=422, content={"detail": "Invalid registration or session data"})
+        from fastapi.exception_handlers import request_validation_exception_handler
+        return await request_validation_exception_handler(request, exc)
+
+    def client_ip(request):
+        return request.client.host if request.client else "unknown"
+
+    def require_otp_secret():
+        try:
+            auth.otp_secret()
+        except RuntimeError:
+            raise HTTPException(503,"Email delivery unavailable") from None
+
+    def deliver_code(actor, email, challenge, code):
+        # Network I/O is outside the database write lock. Until the provider
+        # accepts the message the code is unusable, and a failed send is invalidated.
+        delivered = False
+        try:
+            auth.send_code(email, code)
+            delivered = True
+        except Exception:
+            # No traceback, provider response, email address or plaintext OTP in logs.
+            log.warning("Registration email delivery failed")
+        with db.tx() as tx:
+            reg = tx.get("registrations", actor)
+            if reg and reg.get("challenge") == challenge and reg.get("delivery") == "pending":
+                reg["delivery"] = "sent" if delivered else "failed"
+                if not delivered:
+                    auth.clear_code(reg)
+                tx.put("registrations", actor, reg)
+            else:
+                delivered = False
+        if not delivered:
+            raise HTTPException(503,"Email delivery unavailable")
+        return ok()
+
     @app.get("/health")
     def health():
         # Liveness only: hosting health probes must not keep an idle database awake.
@@ -273,54 +315,58 @@ def make_app(database_url=None):
         email = auth.email_key(data.email)
         if not email or not 8 <= len(data.password) or len(data.password.encode()) > 72:
             raise HTTPException(422,"Invalid email or password")
+        require_otp_secret()
         with db.tx() as tx:
             actor = actor_for(tx,authorization)
             if auth.user_for(tx,actor):
                 raise HTTPException(409,"Already registered")
             if tx.one("SELECT id FROM users WHERE email=?", (email,)):
                 return fail("email-taken")
-            if not auth.rate(tx,"code:"+email,5,3600000) or not auth.rate(tx,"code-ip:"+str(request.client.host if request.client else ""),30,3600000):
-                raise HTTPException(429,"Too many requests")
-            reg = {"email":email,"password":auth.password_hash(data.password)}
+            if not auth.reserve_delivery(tx,actor,email,client_ip(request)):
+                raise HTTPException(429,"Wait before requesting another code")
+            prior = tx.get("registrations",actor)
+            reg = prior if prior and prior["email"] == email else {"email":email}
+            reg["password"] = auth.password_hash(data.password)
             code = auth.make_code(reg)
             tx.put("registrations",actor,reg)
-        try:
-            auth.send_code(email,code)
-        except Exception:
-            log.exception("Email delivery failed")
-            raise HTTPException(503,"Email delivery unavailable")
-        return ok()
+        return deliver_code(actor,email,reg["challenge"],code)
 
     @app.post("/api/session/resend")
-    def resend(data: Email, authorization: str | None=Header(None)):
+    def resend(data: Email, request: Request, authorization: str | None=Header(None)):
+        require_otp_secret()
         with db.tx() as tx:
             actor = actor_for(tx,authorization)
             reg = tx.get("registrations",actor)
-            if not reg or reg["email"] != auth.email_key(data.email):
+            if not reg or reg["email"] != auth.email_key(data.email) or reg.get("confirmed"):
                 raise HTTPException(404,"Registration not found")
-            if now()-reg["sent"]<30000 or not auth.rate(tx,"code:"+reg["email"],5,3600000):
+            if not auth.reserve_delivery(tx,actor,reg["email"],client_ip(request)):
                 raise HTTPException(429,"Wait before resending")
-            code=auth.make_code(reg)
+            code = auth.make_code(reg)
             tx.put("registrations",actor,reg)
-        try:
-            auth.send_code(reg["email"],code)
-        except Exception:
-            raise HTTPException(503,"Email delivery unavailable")
-        return ok()
+        return deliver_code(actor,reg["email"],reg["challenge"],code)
 
     @app.post("/api/session/confirm")
-    def confirm(data: Code, authorization: str | None=Header(None)):
-        import hmac
+    def confirm(data: Code, request: Request, authorization: str | None=Header(None)):
+        require_otp_secret()
         with db.tx() as tx:
             actor = actor_for(tx,authorization)
             reg=tx.get("registrations",actor)
-            if not reg or reg["email"]!=auth.email_key(data.email) or now()>reg["expires"] or reg["attempts"]>=5:
+            if (not reg or reg["email"] != auth.email_key(data.email)
+                    or reg.get("confirmed") or reg.get("delivery") != "sent"
+                    or now() >= reg["expires"] or reg["attempts"] >= auth.CODE_ATTEMPTS
+                    or not reg.get("codeHash") or not reg.get("salt")):
                 return fail("expired-code")
-            reg["attempts"]+=1
-            if not hmac.compare_digest(auth.token_hash(reg["salt"]+data.code),reg["codeHash"]):
+            if not auth.reserve_attempt(tx,actor,reg["email"],client_ip(request)):
+                return fail("expired-code")
+            reg["attempts"] += 1
+            if not hmac.compare_digest(auth.code_digest(reg["salt"],data.code),reg["codeHash"]):
                 tx.put("registrations",actor,reg)
                 return fail("wrong-code")
-            reg["confirmed"]=True
+            # Consumed immediately. A separate, short-lived, actor-bound grant
+            # lets the already-verified person pick a nickname (including retries).
+            auth.clear_code(reg)
+            reg["confirmed"] = True
+            reg["confirmedUntil"] = now()+auth.CONFIRM_TTL
             tx.put("registrations",actor,reg)
             return ok()
 
@@ -329,7 +375,7 @@ def make_app(database_url=None):
         with db.tx() as tx:
             actor=actor_for(tx,authorization)
             reg=tx.get("registrations",actor)
-            if not reg or not reg["confirmed"] or now()>reg["expires"]:
+            if not reg or not reg.get("confirmed") or now() >= reg.get("confirmedUntil", 0):
                 raise HTTPException(403,"Confirm email first")
             key=auth.name_key(data.name)
             if not key:

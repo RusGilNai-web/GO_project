@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import smtplib
+import ssl
 import unicodedata
 from email.message import EmailMessage
 
@@ -14,6 +15,11 @@ import httpx
 from .games import now, uid, ok, fail
 
 DAY = 86400000
+HOUR = 3600000
+CODE_TTL = 600000
+RESEND_DELAY = 60000
+CODE_ATTEMPTS = 5
+CONFIRM_TTL = 600000
 AVATARS = {"default","koi","crane","bamboo","fuji","teapot","fan","stones","persimmon","pine"}
 
 
@@ -89,7 +95,8 @@ def rate(tx, key, limit, period):
 
 def send_code(email, code):
     subject = "Гошка — код регистрации"
-    content = f"Ваш код регистрации: {code}. Действует 10 минут."
+    content = (f"Ваш код регистрации: {code}. Действует 10 минут.\n"
+               "Если вы не регистрировались в Гошке, проигнорируйте это письмо.")
     key = os.getenv("BREVO_API_KEY")
     if key:
         sender = os.getenv("BREVO_FROM")
@@ -109,9 +116,6 @@ def send_code(email, code):
         return
     host = os.getenv("SMTP_HOST")
     if not host:
-        if os.getenv("GO_DEV_MAIL") == "1":
-            print(f"[LOCAL DEV ONLY] Registration code for {email}: {code}", flush=True)
-            return
         raise RuntimeError("Email delivery is not configured")
     msg = EmailMessage()
     msg["From"] = os.environ["SMTP_FROM"]
@@ -119,21 +123,69 @@ def send_code(email, code):
     msg["Subject"] = subject
     msg.set_content(content)
     port = int(os.getenv("SMTP_PORT", "587"))
-    cls = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
-    with cls(host, port, timeout=10) as smtp:
+    context = ssl.create_default_context()
+    transport = (smtplib.SMTP_SSL(host, port, timeout=10, context=context)
+                 if port == 465 else smtplib.SMTP(host, port, timeout=10))
+    with transport as smtp:
         if port != 465:
-            smtp.starttls()
+            smtp.starttls(context=context)
         if os.getenv("SMTP_USER"):
             smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
         smtp.send_message(msg)
 
 
+def otp_secret():
+    key = os.getenv("GO_OTP_SECRET", "").encode()
+    if len(key) < 32:
+        raise RuntimeError("Email verification secret is not configured")
+    return key
+
+
+def code_digest(salt, code):
+    # Six digits alone are easy to brute-force offline; a server-only key
+    # prevents recovering the code from a stolen registration row.
+    return hmac.new(otp_secret(), f"{salt}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
 def make_code(reg):
+    previous_salt, previous_hash = reg.get("salt"), reg.get("codeHash")
     code = f"{secrets.randbelow(1000000):06d}"
+    while previous_salt and previous_hash and hmac.compare_digest(code_digest(previous_salt, code), previous_hash):
+        code = f"{secrets.randbelow(1000000):06d}"
     salt = secrets.token_hex(16)
-    reg.update(codeHash=token_hash(salt+code), salt=salt, expires=now()+600000,
-               sent=now(), attempts=0, confirmed=False)
+    t = now()
+    reg.update(challenge=secrets.token_urlsafe(16), codeHash=code_digest(salt, code),
+               salt=salt, expires=t+CODE_TTL, sent=t, attempts=0,
+               confirmed=False, delivery="pending")
+    reg.pop("confirmedUntil", None)
     return code
+
+
+def clear_code(reg):
+    reg.pop("codeHash", None)
+    reg.pop("salt", None)
+
+
+def reserve_delivery(tx, actor, email, ip):
+    # Same buckets for initial and repeat requests, including new guest sessions.
+    # The caller rolls back this reservation if any earlier bucket is exhausted.
+    t = now()
+    return all(rate(tx, key, limit, period) for key, limit, period in (
+        ("mail-cooldown-email:"+email, 1, RESEND_DELAY),
+        ("mail-cooldown-actor:"+actor, 1, RESEND_DELAY),
+        ("code:"+email, 5, HOUR),
+        ("mail-actor:"+actor, 5, HOUR),
+        ("code-ip:"+ip, 30, HOUR),
+        ("mail-day:"+str(t//DAY), 250, DAY-t%DAY),
+    ))
+
+
+def reserve_attempt(tx, actor, email, ip):
+    # A resend or a fresh guest session cannot reset the hourly email limit.
+    return all(rate(tx, key, limit, HOUR) for key, limit in (
+        ("confirm-actor:"+actor, 10), ("confirm-email:"+email, 10),
+        ("confirm-ip:"+ip, 60),
+    ))
 
 
 def notify(tx, recipient, kind, title, *, avatar=None, link=None, user_id=None):
