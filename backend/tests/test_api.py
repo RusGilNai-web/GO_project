@@ -113,12 +113,12 @@ class ApiTests(unittest.TestCase):
 
     def register(self,email,name):
         h=self.guest()
-        with patch("app.auth.send_code") as send:
+        with patch.dict("os.environ", {"GO_OTP_SECRET":"test-only-otp-secret-not-for-deployments"}), patch("app.auth.send_code") as send:
             self.assertTrue(self.post("/session/code",h,{"email":email,"password":"password123"})["ok"])
             code=send.call_args.args[1]
-        bad="000000" if code!="000000" else "000001"
-        self.assertEqual(self.post("/session/confirm",h,{"email":email,"code":bad})["error"],"wrong-code")
-        self.assertTrue(self.post("/session/confirm",h,{"email":email,"code":code})["ok"])
+            bad="000000" if code!="000000" else "000001"
+            self.assertEqual(self.post("/session/confirm",h,{"email":email,"code":bad})["error"],"wrong-code")
+            self.assertTrue(self.post("/session/confirm",h,{"email":email,"code":code})["ok"])
         r=self.post("/session/nickname",h,{"name":name})
         self.assertTrue(r["ok"],r)
         self.assertEqual(len(str(r["user"]["id"])),5)
