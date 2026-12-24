@@ -116,17 +116,23 @@ function Match({ gameId }: { gameId: string }) {
     }
     if (!samePoint(selected, point)) return select(point)
     setSending(true)
-    const result = await api.games.playMove(gameId, point)
-    setSending(false)
-    setSelected(null)
-    if (result.ok && getPreferences().vibration) navigator.vibrate?.(20)
-    if (!result.ok) setNotice(moveErrors[result.error])
+    try {
+      const result = await api.games.playMove(gameId, point)
+      if (result.ok && getPreferences().vibration) navigator.vibrate?.(20)
+      if (!result.ok) setNotice(moveErrors[result.error])
+    } catch {
+      setNotice({ title: 'Не удалось отправить ход', text: 'Обновляем состояние партии' })
+      void api.games.reconnect(gameId)
+    } finally {
+      setSending(false)
+      setSelected(null)
+    }
   }
 
   function pass() {
     setSelected(null)
     setOverlay(null)
-    void api.games.pass(gameId)
+    void api.games.pass(gameId).catch(() => setNotice({ title: "Не удалось спасовать", text: "Повторите попытку" }))
   }
 
   async function handleUndo() {
@@ -135,7 +141,7 @@ function Match({ gameId }: { gameId: string }) {
     if (!againstBot) {
       setNotice({ title: 'Запрос на отмену отправлен', text: `Ждём ответа. Соперник: ${opponent.name}` })
     }
-    const answer = await api.games.requestUndo(gameId)
+    const answer = await api.games.requestUndo(gameId).catch(() => 'declined' as const)
     setRequesting(false)
     setNotice(
       answer === 'accepted'
@@ -148,7 +154,7 @@ function Match({ gameId }: { gameId: string }) {
     setOverlay(null)
     setRequesting(true)
     if (!againstBot) setNotice({ title: 'Пауза предложена', text: 'До ответа соперника игра продолжается' })
-    const answer = await api.games.requestPause(gameId)
+    const answer = await api.games.requestPause(gameId).catch(() => 'declined' as const)
     setRequesting(false)
     setNotice(answer === 'accepted' ? null : { title: 'Пауза отклонена', text: 'Игра продолжается' })
   }

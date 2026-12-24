@@ -28,6 +28,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build -- --base=/${{ github.event.repository.name }}/
+        env:
+          VITE_API_URL: ${{ vars.GO_API_URL || 'https://goshka-staging-d328.onrender.com' }}
+          VITE_USE_MOCK_API: 'false'
       # Pages не знает адресов приложения: на любой из них отдаёт 404.html, а дальше работает роутер.
       - run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v6
