@@ -193,6 +193,7 @@ export interface InvitesApi {
 
 export interface NotificationsApi {
   getAll(): Promise<Notification[]>
+  markRead?(id: string): Promise<void>
 }
 
 export interface Api {
